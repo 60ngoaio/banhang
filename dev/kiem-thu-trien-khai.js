@@ -22,11 +22,11 @@ test('chỉ ghi đè dự án trống hoặc dự án Sổ Quầy', () => {
   assert.ok(!duocGhiDe({ 'appsscript.json': '{}', 'Code.js': 'function doGet() { return 1 }' }));
   assert.ok(!duocGhiDe({ 'Code.js': 'function myFunction() {}', 'POS.html': '<b>app cũ</b>' }));
 });
-test('chọn đúng bản triển khai đang dùng', () => {
+test('cập nhật mọi bản triển khai, hoặc đúng bản được chỉ định', () => {
   const head = { deploymentId: 'h' }, a = { deploymentId: 'a', versionNumber: 3 }, b = { deploymentId: 'b', versionNumber: 5 };
-  assert.equal(chonTrienKhai([head]), '');
-  assert.equal(chonTrienKhai([head, a]), 'a');
-  assert.throws(() => chonTrienKhai([head, a, b]), /2 bản triển khai/);
-  assert.equal(chonTrienKhai([head, a, b], ' b '), 'b');
+  assert.deepEqual(chonTrienKhai([head]), []);
+  assert.deepEqual(chonTrienKhai([head, a]), ['a']);
+  assert.deepEqual(chonTrienKhai([head, a, b]), ['a', 'b']);
+  assert.deepEqual(chonTrienKhai([head, a, b], ' b '), ['b']);
   assert.throws(() => chonTrienKhai([head, a], 'x'), /DEPLOYMENT_ID/);
 });

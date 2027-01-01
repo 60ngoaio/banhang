@@ -1,5 +1,5 @@
-// Đẩy app lên Apps Script rồi cập nhật đúng link web app đang dùng. GitHub Actions chạy file này, xem .github/workflows/trien-khai.yml.
-// Biến môi trường: CLASPRC_JSON (nội dung file ~/.clasprc.json), SCRIPT_ID, và DEPLOYMENT_ID nếu dự án có nhiều bản triển khai.
+// Đẩy app lên Apps Script rồi cập nhật mọi link web app của dự án. GitHub Actions chạy file này, xem .github/workflows/trien-khai.yml.
+// Biến môi trường: CLASPRC_JSON (nội dung file ~/.clasprc.json), SCRIPT_ID, và DEPLOYMENT_ID nếu chỉ muốn cập nhật đúng một bản triển khai.
 // Log của repo công khai thì ai cũng đọc được, nên không in mã dự án, mã triển khai hay link app.
 const fs = require('fs'), os = require('os'), path = require('path'), { spawnSync } = require('child_process');
 const build = require('./build.js');
@@ -24,13 +24,12 @@ function duocGhiDe(tep) {
   const ma = Object.entries(tep).filter(([k]) => path.basename(k) !== 'appsscript.json').map(([, v]) => v);
   return ma.some(v => v.includes(DAU)) || ma.every(v => !v.replace(/function\s+myFunction\s*\(\s*\)\s*\{\s*\}/, '').trim());
 }
-/** Trả về mã bản triển khai cần cập nhật, hoặc '' nếu chưa có bản nào (bỏ qua bản @HEAD dùng để thử). */
+/** Trả về mã các bản triển khai cần cập nhật, rỗng nếu chưa có bản nào (bỏ qua bản @HEAD dùng để thử). Cập nhật hết để mở link nào của dự án cũng thấy bản mới. */
 function chonTrienKhai(ds, muon) {
   const co = ds.filter(d => d.versionNumber);
   muon = String(muon || '').trim();
-  if (muon) return co.some(d => d.deploymentId === muon) ? muon : loi('Không thấy bản triển khai có mã như DEPLOYMENT_ID trong dự án này.');
-  if (co.length > 1) loi(`Dự án có ${co.length} bản triển khai nên không biết cập nhật bản nào. Lưu trữ bớt ở Triển khai > Quản lý các tùy chọn triển khai, hoặc thêm secret DEPLOYMENT_ID là mã của bản quán đang dùng.`);
-  return co.length ? co[0].deploymentId : '';
+  if (muon) return co.some(d => d.deploymentId === muon) ? [muon] : loi('Không thấy bản triển khai có mã như DEPLOYMENT_ID trong dự án này.');
+  return co.map(d => d.deploymentId);
 }
 const GOI_Y = [
   [/invalid_grant|invalid_rapt|unauthorized|401/i, 'Phiên đăng nhập Google đã hết hạn hoặc bị thu hồi. Chạy lại clasp login và cập nhật secret CLASPRC_JSON.'],
@@ -67,13 +66,18 @@ function main() {
     if (!duocGhiDe(tep)) loi('Dự án Apps Script này đang chứa code khác, không phải Sổ Quầy. Đã dừng, chưa ghi đè gì. Kiểm tra lại SCRIPT_ID.');
     const ra = build();
     for (const k in ra) fs.writeFileSync(path.join(ban, 'app', k), ra[k]);
-    const id = chonTrienKhai(clasp(ban, 'list-deployments'), process.env.DEPLOYMENT_ID); che(id);
+    const ids = chonTrienKhai(clasp(ban, 'list-deployments'), process.env.DEPLOYMENT_ID); ids.forEach(che);
     clasp(ban, 'push', '--force');
     const moTa = 'GitHub ' + (process.env.GITHUB_SHA || 'chạy tay').slice(0, 7);
-    const kq = id ? clasp(ban, 'update-deployment', id, '-d', moTa) : clasp(ban, 'create-deployment', '-d', moTa);
-    che(kq.deploymentId);
-    if (!kq.versionNumber || (id && kq.deploymentId !== id)) loi('Apps Script không xác nhận phiên bản mới.');
-    const tin = id ? `Đã cập nhật web app lên phiên bản ${kq.versionNumber}. Link app giữ nguyên.`
+    // Link đầu tạo phiên bản mới, các link sau dùng lại đúng phiên bản đó để không tốn thêm phiên bản.
+    let kq;
+    for (const id of ids.length ? ids : ['']) {
+      const r = id ? clasp(ban, 'update-deployment', id, ...(kq ? ['-V', String(kq.versionNumber)] : []), '-d', moTa) : clasp(ban, 'create-deployment', '-d', moTa);
+      che(r.deploymentId);
+      if (!r.versionNumber || (id && r.deploymentId !== id)) loi('Apps Script không xác nhận phiên bản mới.');
+      kq = r;
+    }
+    const tin = ids.length ? `Đã cập nhật web app lên phiên bản ${kq.versionNumber}${ids.length > 1 ? ` cho cả ${ids.length} link` : ''}. Link app giữ nguyên.`
       : `Đã tạo web app, phiên bản ${kq.versionNumber}. Lấy link ở Apps Script: Triển khai > Quản lý các tùy chọn triển khai. Nếu chưa chạy hàm caiDat thì chạy trước khi mở link.`;
     console.log(tin);
     if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, tin + '\n');

@@ -32,7 +32,7 @@ File `.clasprc.json` mở được các dự án Apps Script của tài khoản 
 - Cập nhật bị lỗi thì app vẫn chạy bản cũ. Lý do ghi ở tab **Actions**.
 - Muốn quay lại bản cũ ngay: Apps Script > **Triển khai > Quản lý các tùy chọn triển khai > Sửa**, chọn phiên bản trước.
 - Apps Script chỉ giữ 200 phiên bản mỗi dự án. Gần đầy thì GitHub nhắc, khi đó vào **Lịch sử dự án** xóa bớt bản cũ.
-- Dự án đã có sẵn một bản triển khai thì bản đó được cập nhật. Có từ hai bản trở lên thì lưu trữ bớt, hoặc thêm secret `DEPLOYMENT_ID` là mã của bản đang dùng.
+- Dự án có mấy bản triển khai thì cập nhật hết, mở link nào cũng thấy bản mới. Chỉ muốn cập nhật một bản thì thêm secret `DEPLOYMENT_ID` là mã của bản đó.
 
 Quên mật khẩu quản lý: chạy hàm **datLaiMatKhau** trong trình soạn thảo, mật khẩu mới hiện ở Nhật ký thực thi.
 
