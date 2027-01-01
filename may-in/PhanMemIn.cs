@@ -287,12 +287,15 @@ namespace SoQuayIn
             try
             {
                 // app chờ 30 giây là báo chưa in được và mời bấm In lại, nên việc kẹt quá lâu thì bỏ, không để in hai lần
-                loi = (DateTime.UtcNow - v.Nhan).TotalSeconds > 10 ? "Máy in " + v.May + " đang bận in tờ khác." : MayIn.In(v, () => BaoKq(v, ""));
+                loi = (DateTime.UtcNow - v.Nhan).TotalSeconds > 10 ? TenGoi(v.May) + " đang bận in tờ khác." : MayIn.In(v, () => BaoKq(v, ""));
             }
-            catch (Exception e) { loi = "Máy in " + v.May + " báo lỗi: " + e.Message; Chinh.NhatKy(e.ToString()); }
+            catch (Exception e) { loi = TenGoi(v.May) + " báo lỗi: " + e.Message; Chinh.NhatKy(e.ToString()); }
             Chinh.NhatKy((loi == "" ? "Đã in " : "Chưa in được ") + v.Ten + " ra " + v.May + (loi == "" ? "" : ": " + loi));
             BaoKq(v, loi);
         }
+
+        /// <summary>"Máy in XP-80C", nhưng máy in đặt tên sẵn là "Máy tem" thì giữ nguyên.</summary>
+        public static string TenGoi(string may) { return may.StartsWith("Máy ", StringComparison.CurrentCultureIgnoreCase) ? may : "Máy in " + may; }
 
         void BaoKq(ViecIn v, string loi)
         {
@@ -370,8 +373,8 @@ namespace SoQuayIn
         public static string In(ViecIn v, Action daGui)
         {
             var tt = TinhTrang.Doc(v.May);
-            if (tt == null) return "Máy tính không còn thấy máy in " + v.May + ".";
-            if (tt.Loi != "") return "Máy in " + v.May + ": " + char.ToLower(tt.Loi[0]) + tt.Loi.Substring(1) + ".";
+            if (tt == null) return "Máy tính không còn thấy " + App.TenGoi(v.May).ToLower()[0] + App.TenGoi(v.May).Substring(1) + ".";
+            if (tt.Loi != "") return App.TenGoi(v.May) + ": " + char.ToLower(tt.Loi[0]) + tt.Loi.Substring(1) + ".";
             if (v.Kieu == "tho" || (v.Kieu == "" && v.Loai != "tem" && tt.Nhiet && !tt.Ao)) return InTho(v);
             // máy in ảo (PDF, OneNote) còn hỏi chỗ lưu trên máy tính, không chờ được
             if (tt.Ao) daGui();
@@ -449,7 +452,7 @@ namespace SoQuayIn
                 using (var d = new PrintDocument { DocumentName = ten, PrintController = new StandardPrintController(), OriginAtMargins = false })
                 {
                     d.PrinterSettings.PrinterName = v.May;
-                    if (!d.PrinterSettings.IsValid) return "Máy tính không còn thấy máy in " + v.May + ".";
+                    if (!d.PrinterSettings.IsValid) return "Máy tính không còn thấy " + App.TenGoi(v.May).ToLower()[0] + App.TenGoi(v.May).Substring(1) + ".";
                     d.DefaultPageSettings.Margins = new Margins(0, 0, 0, 0);
                     d.DefaultPageSettings.Landscape = false;
                     d.DefaultPageSettings.PaperSize = ChonKho(d.PrinterSettings, v.Rong, v.Cao);
@@ -529,11 +532,11 @@ namespace SoQuayIn
                 finally { Marshal.FreeHGlobal(o); }
                 if ((t & (0x80 | 0x1000)) != 0) return ""; // đã in
                 string loi = (t & 0x40) != 0 ? "hết giấy" : (t & 0x20) != 0 ? "đang tắt hoặc chưa cắm dây" : (t & (0x2 | 0x200 | 0x400)) != 0 ? "đang báo lỗi" : (t & 0x1) != 0 ? "đang tạm dừng trong Windows" : "";
-                if (loi != "" && bd.Elapsed.TotalSeconds > 2) { Spool.SetJob(h, so, 0, IntPtr.Zero, 5); return "Máy in " + may + " " + loi + "."; }
+                if (loi != "" && bd.Elapsed.TotalSeconds > 2) { Spool.SetJob(h, so, 0, IntPtr.Zero, 5); Chinh.NhatKy("Lệnh in " + so + " ở " + may + " bị Windows báo mã 0x" + t.ToString("X")); return App.TenGoi(may) + " " + loi + "."; }
                 Thread.Sleep(200);
             }
             Spool.SetJob(h, so, 0, IntPtr.Zero, 5);
-            return "Máy in " + may + " không in xong sau 18 giây nên lệnh đã được hủy. Xem máy in có bật, cắm dây và còn giấy không.";
+            return App.TenGoi(may) + " không in xong sau 18 giây nên lệnh đã được hủy. Xem máy in có bật, cắm dây và còn giấy không.";
         }
 
         static string LoiWindows(string viec) { return "Không " + viec + " được: " + new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error()).Message; }

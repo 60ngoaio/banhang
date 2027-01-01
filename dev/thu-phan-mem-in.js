@@ -1,6 +1,6 @@
 // Thử phần mềm in trên Windows thật (GitHub Actions): chạy file .cmd như ở quán, in ra hai máy in ghi vào file, đọc lại từng chấm.
 const { spawn, spawnSync } = require('child_process'), fs = require('fs'), os = require('os'), path = require('path'), zlib = require('zlib'), assert = require('assert/strict');
-const CONG = 8799, GOC = 'http://localhost:' + CONG, tam = fs.mkdtempSync(path.join(os.tmpdir(), 'mayin-')), ngu = ms => new Promise(r => setTimeout(r, ms));
+const CONG = 8799, GOC = 'http://localhost:' + CONG, tam = 'C:\\mayin', ngu = ms => new Promise(r => setTimeout(r, ms));
 const tepBill = path.join(tam, 'bill.bin'), tepTem = path.join(tam, 'tem.pdf'), thuMuc = path.join(process.env.LOCALAPPDATA, 'SoQuayIn');
 const ps = s => { const r = spawnSync('powershell', ['-NoProfile', '-Command', '$ErrorActionPreference="Stop"; [Console]::OutputEncoding=[Text.Encoding]::UTF8; ' + s], { encoding: 'utf8' }); if (r.status) throw new Error(r.stderr || r.stdout); return r.stdout.trim(); };
 const buoc = s => console.log('\n== ' + s);
@@ -27,6 +27,7 @@ function docEscPos(b) {
 
 (async () => {
   buoc('Tạo máy in giả');
+  fs.mkdirSync(tam, { recursive: true }); console.log(spawnSync('icacls', [tam, '/grant', '*S-1-1-0:(OI)(CI)F'], { encoding: 'utf8' }).stdout.trim()); // dịch vụ in phải ghi được vào đây
   console.log(ps(`Add-PrinterDriver -Name 'Generic / Text Only'; Add-PrinterPort -Name '${tepBill}'; Add-Printer -Name 'Máy bill XP-80C' -DriverName 'Generic / Text Only' -PortName '${tepBill}';
     Add-PrinterPort -Name '${tepTem}'; Add-Printer -Name 'Máy tem' -DriverName 'Microsoft Print To PDF' -PortName '${tepTem}'; Get-Printer | Format-Table Name, DriverName, PortName -AutoSize | Out-String -Width 200`));
 
