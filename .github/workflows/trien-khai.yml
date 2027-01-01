@@ -1,0 +1,41 @@
+name: Cập nhật app
+
+# Nhánh mặc định thay đổi thì kiểm thử rồi đẩy lên Apps Script. Nhánh khác chỉ kiểm thử.
+on:
+  push:
+    # mỗi lần đẩy tạo một phiên bản, Apps Script chỉ giữ 200, nên sửa README thì không đẩy
+    paths: ['src/**', 'dev/**', 'package.json', 'package-lock.json', '.github/workflows/trien-khai.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: trien-khai-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  cap-nhat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Kiểm thử
+        run: npm test
+      - name: Nhắc nếu dist cũ hơn src
+        run: |
+          npm run build
+          git diff --quiet dist || echo "::warning::dist/ trong git khác bản gộp từ src/. App dùng bản gộp từ src/, sửa trong dist/ không có tác dụng."
+      - name: Đẩy lên Apps Script
+        if: github.ref_name == github.event.repository.default_branch
+        run: npm run trien-khai
+        env:
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+          SCRIPT_ID: ${{ secrets.SCRIPT_ID }}
+          DEPLOYMENT_ID: ${{ secrets.DEPLOYMENT_ID }}

@@ -1,0 +1,11 @@
+{
+  "name": "so-quay",
+  "private": true,
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "build": "node dev/build.js",
+    "test": "node --test dev/kiem-thu.js dev/kiem-thu-trien-khai.js",
+    "trien-khai": "node dev/trien-khai.js"
+  },
+  "devDependencies": { "@google/clasp": "3.4.1" }
+}

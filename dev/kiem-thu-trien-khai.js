@@ -1,0 +1,32 @@
+const test = require('node:test'), assert = require('node:assert');
+const { maDuAn, docDangNhap, duocGhiDe, chonTrienKhai } = require('./trien-khai.js'), build = require('./build.js');
+const MA = '1AbCdEfGhIjKlMnOpQrStUvWxYz_0123456789-abcdefghij';
+
+test('nhận mã dự án hoặc nguyên đường link', () => {
+  assert.equal(maDuAn(` ${MA}\n`), MA);
+  assert.equal(maDuAn(`https://script.google.com/home/projects/${MA}/edit`), MA);
+  assert.equal(maDuAn(`https://script.google.com/u/1/home/projects/${MA}/settings`), MA);
+  assert.throws(() => maDuAn(''), /SCRIPT_ID/);
+  assert.throws(() => maDuAn('Sổ Quầy'), /SCRIPT_ID/);
+});
+test('báo rõ khi thông tin đăng nhập thiếu hoặc hỏng', () => {
+  assert.equal(docDangNhap('{"tokens":{"default":{"refresh_token":"x"}}}').refresh_token, 'x');
+  assert.throws(() => docDangNhap(''), /Chưa có secret/);
+  assert.throws(() => docDangNhap('{"tokens":'), /JSON/);
+  assert.throws(() => docDangNhap('{"tokens":{}}'), /refresh_token/);
+});
+test('chỉ ghi đè dự án trống hoặc dự án Sổ Quầy', () => {
+  assert.ok(duocGhiDe({ 'appsscript.json': '{}', 'Code.js': 'function myFunction() {\n  \n}\n' }));
+  assert.ok(duocGhiDe({ 'appsscript.json': '{}' }));
+  assert.ok(duocGhiDe({ 'Mã.js': build()['Code.gs'], 'Index.html': '<p>' }));
+  assert.ok(!duocGhiDe({ 'appsscript.json': '{}', 'Code.js': 'function doGet() { return 1 }' }));
+  assert.ok(!duocGhiDe({ 'Code.js': 'function myFunction() {}', 'POS.html': '<b>app cũ</b>' }));
+});
+test('chọn đúng bản triển khai đang dùng', () => {
+  const head = { deploymentId: 'h' }, a = { deploymentId: 'a', versionNumber: 3 }, b = { deploymentId: 'b', versionNumber: 5 };
+  assert.equal(chonTrienKhai([head]), '');
+  assert.equal(chonTrienKhai([head, a]), 'a');
+  assert.throws(() => chonTrienKhai([head, a, b]), /2 bản triển khai/);
+  assert.equal(chonTrienKhai([head, a, b], ' b '), 'b');
+  assert.throws(() => chonTrienKhai([head, a], 'x'), /DEPLOYMENT_ID/);
+});

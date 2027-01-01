@@ -2,23 +2,43 @@
 
 Phần mềm bán hàng cho quán nước, chạy trên Google Apps Script. Dữ liệu nằm trong một Google Sheet ở Google Drive của tài khoản cài app.
 
-## Cài đặt
+## Cài đặt, tự cập nhật từ GitHub
 
-Đăng nhập trình duyệt bằng **tài khoản Google sẽ chứa dữ liệu**, rồi làm lần lượt:
+Làm một lần. Sau đó mỗi khi code trên nhánh mặc định của repo thay đổi, GitHub tự kiểm thử, đẩy code sang Apps Script và cập nhật web app. Link app giữ nguyên, dữ liệu trong Google Sheet không bị đụng tới.
 
-1. Mở <https://script.google.com>, bấm **Dự án mới**, đặt tên `Sổ Quầy`.
-2. Xóa hết nội dung file `Code.gs`, dán nội dung [`dist/Code.gs`](dist/Code.gs).
-3. Bấm **+** cạnh chữ Tệp, chọn **HTML**, đặt tên đúng là `Index`. Xóa hết nội dung có sẵn, dán [`dist/Index.html`](dist/Index.html).
-4. Vào **Cài đặt dự án** (hình bánh răng), bật *Hiển thị tệp kê khai "appsscript.json"*. Quay lại trình chỉnh sửa, mở `appsscript.json`, dán [`dist/appsscript.json`](dist/appsscript.json). Lưu lại.
-5. Chọn hàm **caiDat** trên thanh công cụ, bấm **Chạy** và cấp quyền. Google sẽ báo app chưa được xác minh vì đây là app tự viết: chọn *Nâng cao*, rồi *Đi tới Sổ Quầy*.
-6. Xem **Nhật ký thực thi**: có tên đăng nhập `admin`, mật khẩu và link file dữ liệu. Chép mật khẩu lại.
-7. Bấm **Triển khai > Tùy chọn triển khai mới**, loại **Ứng dụng web**. *Thực thi dưới tên*: Tôi. *Người có quyền truy cập*: Bất kỳ ai. Mở link vừa tạo và đăng nhập.
-8. Đổi mật khẩu ở mục **Tài khoản**. Vào **Cấu hình** nhập tên quán, địa chỉ, điện thoại, wifi, khổ giấy và tạo tài khoản cho nhân viên.
-9. Vào **Sản phẩm > Nhập từ Excel** để dán thực đơn. Món mẫu có thể xóa.
+Các bước 1, 2, 3 và 5 đều dùng **tài khoản Google sẽ chứa dữ liệu**. Nên dùng tài khoản riêng cho app, không dùng tài khoản cá nhân.
 
-Cập nhật bản mới: dán lại các file, rồi **Triển khai > Quản lý các tùy chọn triển khai > Sửa > Phiên bản mới**. Làm vậy thì link giữ nguyên.
+1. **Bật API.** Mở <https://script.google.com/home/usersettings>, bật *Google Apps Script API*.
+2. **Tạo dự án.** Mở <https://script.google.com>, bấm **Dự án mới**, đặt tên `Sổ Quầy`, không cần dán gì. Vào **Cài đặt dự án** (hình bánh răng), chép **ID tập lệnh**.
+3. **Lấy thông tin đăng nhập.** Làm trên máy tính:
+   - Cài Node.js bản LTS từ <https://nodejs.org>.
+   - Mở Command Prompt (máy Mac: Terminal), chạy `npx @google/clasp@3.4.1 login`. Trình duyệt mở ra, chọn đúng tài khoản, đánh dấu **tất cả** các quyền rồi đồng ý.
+   - Mở file vừa tạo bằng lệnh `notepad %USERPROFILE%\.clasprc.json` (máy Mac: `open -e ~/.clasprc.json`).
+4. **Lưu vào GitHub.** Trong repo, vào **Settings > Secrets and variables > Actions > New repository secret**, thêm hai mục:
+   - `SCRIPT_ID`: ID tập lệnh ở bước 2.
+   - `CLASPRC_JSON`: toàn bộ nội dung file ở bước 3.
+
+   Rồi vào tab **Actions > Cập nhật app > Run workflow**. Dấu tích xanh là code đã sang Apps Script.
+5. **Tạo dữ liệu.** Tải lại trang dự án Apps Script, mở `Code.gs`, chọn hàm **caiDat**, bấm **Chạy** và cấp quyền. Google sẽ báo app chưa được xác minh vì đây là app tự viết: chọn *Nâng cao*, rồi *Đi tới Sổ Quầy*. Xem **Nhật ký thực thi** để lấy mật khẩu `admin`.
+6. **Mở app.** Vào **Triển khai > Quản lý các tùy chọn triển khai**, mở link Ứng dụng web và đăng nhập.
+7. Đổi mật khẩu ở mục **Tài khoản**. Vào **Cấu hình** nhập tên quán, địa chỉ, điện thoại, wifi, khổ giấy và tạo tài khoản cho nhân viên. Vào **Sản phẩm > Nhập từ Excel** để dán thực đơn.
+
+File `.clasprc.json` mở được các dự án Apps Script của tài khoản đó, nên đừng gửi cho ai hay đưa vào repo. Lưu vào GitHub xong thì xóa file trên máy. Muốn thu hồi, vào <https://myaccount.google.com/connections> và gỡ *clasp*.
+
+### Khi dùng hằng ngày
+
+- **Đừng sửa code trong trình soạn thảo Apps Script.** Lần cập nhật sau sẽ ghi đè.
+- Máy đang mở app phải tải lại trang mới thấy bản mới.
+- Cập nhật bị lỗi thì app vẫn chạy bản cũ. Lý do ghi ở tab **Actions**.
+- Muốn quay lại bản cũ ngay: Apps Script > **Triển khai > Quản lý các tùy chọn triển khai > Sửa**, chọn phiên bản trước.
+- Apps Script chỉ giữ 200 phiên bản mỗi dự án. Gần đầy thì GitHub nhắc, khi đó vào **Lịch sử dự án** xóa bớt bản cũ.
+- Dự án đã có sẵn một bản triển khai thì bản đó được cập nhật. Có từ hai bản trở lên thì lưu trữ bớt, hoặc thêm secret `DEPLOYMENT_ID` là mã của bản đang dùng.
 
 Quên mật khẩu quản lý: chạy hàm **datLaiMatKhau** trong trình soạn thảo, mật khẩu mới hiện ở Nhật ký thực thi.
+
+### Cài bằng tay, không dùng GitHub
+
+Tạo dự án mới, dán [`dist/Code.gs`](dist/Code.gs) vào file code có sẵn và [`dist/Index.html`](dist/Index.html) vào file HTML tên `Index`. Trong **Cài đặt dự án**, bật *Hiển thị tệp kê khai "appsscript.json"* rồi dán [`dist/appsscript.json`](dist/appsscript.json). Chạy **caiDat** như bước 5, rồi **Triển khai > Tùy chọn triển khai mới > Ứng dụng web**, *Thực thi dưới tên*: Tôi, *Người có quyền truy cập*: Bất kỳ ai. Sau này vẫn nối vào GitHub được: dùng ID tập lệnh của chính dự án này, link app không đổi.
 
 ## Quy tắc của quán
 
@@ -41,6 +61,9 @@ Trên máy tính ở quầy, đặt máy in nhiệt làm máy in mặc định r
 
 - `src/server`: phần máy chủ. `src/ui`: giao diện. `dist`: bản đã gộp để dán vào Apps Script, không sửa trực tiếp.
 - `node dev/build.js`: gộp `src` thành `dist`.
-- `node --test dev/kiem-thu.js`: kiểm thử phần máy chủ trên bộ giả lập Apps Script.
+- `npm test`: kiểm thử phần máy chủ trên bộ giả lập Apps Script và phần đẩy code.
+- `dev/trien-khai.js`: đẩy lên Apps Script, GitHub Actions chạy theo `.github/workflows/trien-khai.yml`. Từ chối ghi đè dự án đang chứa code khác.
 - `node dev/may-chu.js`: chạy thử tại <http://localhost:8787>, dữ liệu chỉ nằm trong bộ nhớ.
 - Hàm máy chủ mới phải có tên kết thúc bằng `_`, nếu không ai mở link cũng gọi được hàm đó.
+- Thêm cột vào `LUOC_DO_` thì chỉ thêm ở cuối bảng, vì app đọc Sheet theo thứ tự cột và Sheet đang dùng không tự đổi theo. Thêm bảng mới thì phải chạy lại `caiDat`.
+- Thêm quyền vào `src/appsscript.json` thì sau khi cập nhật phải chạy lại một hàm trong trình soạn thảo để cấp quyền, nếu không app sẽ báo lỗi.
