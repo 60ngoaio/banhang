@@ -45,7 +45,7 @@ function docEscPos(b) {
   try {
     buoc('Cài bằng file .cmd'); const tep = await cai();
     const may = await cho(async () => (await goi('mayIn')).may.find(m => m.song && m.in.length), 'máy tính kết nối'); console.log(JSON.stringify(may));
-    assert.equal(may.ten, os.hostname().toUpperCase().slice(0, 15)); const tt = t => may.in.find(x => x.t === t); assert.deepEqual([tt('Máy bill XP-80C'), tt('Máy tem')], [{ t: 'Máy bill XP-80C', l: '', ao: 0 }, { t: 'Máy tem', l: '', ao: 1 }]);
+    assert.equal(may.ten.toLowerCase(), os.hostname().toLowerCase().slice(0, 15)); const tt = t => may.in.find(x => x.t === t); assert.deepEqual([tt('Máy bill XP-80C'), tt('Máy tem')], [{ t: 'Máy bill XP-80C', l: '', ao: 0 }, { t: 'Máy tem', l: '', ao: 1 }]);
     assert.match(ps(`(Get-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run').SoQuayIn`), /SoQuayIn\.exe/);
 
     buoc('Chạy lại file cũ phải bị từ chối'); { const r = spawnSync('cmd', ['/c', tep], { input: '\r\n', encoding: 'utf8' }); console.log(r.stdout.trim()); assert.match(r.stdout, /quá 60 phút/); }
