@@ -5,15 +5,19 @@
  * dữ liệu nằm trong một Google Sheet.
  *
  * QUAN TRỌNG: mọi hàm toàn cục KHÔNG kết thúc bằng "_" đều gọi được từ trình duyệt
- * qua google.script.run, kể cả người chưa đăng nhập. Chỉ để công khai đúng 4 hàm:
- * doGet, api, caiDat, datLaiMatKhau. Hàm mới phải có "_" ở cuối tên.
+ * qua google.script.run, kể cả người chưa đăng nhập. Chỉ để công khai đúng 5 hàm:
+ * doGet, doPost, api, caiDat, datLaiMatKhau. Hàm mới phải có "_" ở cuối tên.
  */
 var TEN_APP = 'Sổ Quầy';
 var MUI_GIO = 'Asia/Ho_Chi_Minh';
 // Đổi thành true nếu muốn nhúng app vào trang khác bằng iframe (ví dụ tên miền riêng).
 var CHO_NHUNG_IFRAME = false;
 
-function doGet() {
+function doGet(e) {
+  if (e && e.parameter && e.parameter.caidat) {
+    PROPS_ = null;
+    return ContentService.createTextOutput(boCai_(String(e.parameter.caidat))).setMimeType(ContentService.MimeType.TEXT);
+  }
   var ra = HtmlService.createHtmlOutputFromFile('Index')
     .setTitle(TEN_APP)
     .addMetaTag('viewport', 'width=device-width, initial-scale=1, viewport-fit=cover');
@@ -70,6 +74,12 @@ var API_ = {
   xoaDanhMuc:    { quanLy: 1, ghi: 1, chay: function (a) { return xoaDanhMuc_(a); } },
   luuCauHinh:    { quanLy: 1, ghi: 1, chay: function (a) { return luuCauHinh_(a); } },
 
+  guiIn:         { chay: function (a) { return guiIn_(a); } },
+  xemIn:         { chay: function (a) { return xemIn_(a); } },
+  mayIn:         { quanLy: 1, chay: function () { return mayIn_(); } },
+  taoBoCai:      { quanLy: 1, chay: function () { return taoBoCai_(); } },
+  goMay:         { quanLy: 1, ghi: 1, chay: function (a) { return goMay_(a); } },
+
   bangLuong:     { quanLy: 1, chay: function (a) { return bangLuong_(a); } },
   luuNhanVien:   { quanLy: 1, ghi: 1, chay: function (a) { return luuNhanVien_(a); } },
   luuGioCong:    { quanLy: 1, ghi: 1, chay: function (a) { return luuGioCong_(a); } },
@@ -89,12 +99,13 @@ function loi_(thongBao, code) {
   e.code = code || '';
   return e;
 }
-function coKhoa_(viec) {
+/** nhe: việc không đụng tới Sheet nên không phải đợi Sheet ghi xong. */
+function coKhoa_(viec, nhe) {
   var khoa = LockService.getScriptLock();
   if (!khoa.tryLock(20000)) throw loi_('Nhiều máy đang lưu cùng lúc, bạn thử lại sau vài giây.');
   try {
     var kq = viec();
-    SpreadsheetApp.flush(); // ghi xong hẳn rồi mới nhả khóa
+    if (!nhe) SpreadsheetApp.flush(); // ghi xong hẳn rồi mới nhả khóa
     return kq;
   } finally {
     khoa.releaseLock();
@@ -474,7 +485,7 @@ function phieuBep_(mon) {
   var ra = [];
   mon.forEach(function (m) {
     var lech = m.sl - m.bep;
-    if (lech && !m.len) ra.push({ ten: m.ten, dvt: m.dvt, tc: m.tc, tp: m.tp, gc: m.gc, sl: lech });
+    if (lech && !m.len) ra.push({ sp: m.sp, ten: m.ten, dvt: m.dvt, tc: m.tc, tp: m.tp, gc: m.gc, sl: lech });
     m.bep = m.sl;
   });
   return ra;
@@ -588,7 +599,8 @@ function gopBan_(a, u) {
 }
 
 /** Khởi động app, thực đơn, bàn, danh mục và cấu hình quán. */
-var CAU_HINH_ = { tenQuan: 60, diaChi: 120, dienThoai: 30, loiCam: 120, wifi: 60, khoGiay: 2, temRong: 3, temCao: 3, nganHang: 6, soTk: 19, tenTk: 50 };
+var CAU_HINH_ = { tenQuan: 60, diaChi: 120, dienThoai: 30, loiCam: 120, wifi: 60, khoGiay: 2, temRong: 3, temCao: 3, nganHang: 6, soTk: 19, tenTk: 50,
+  inBill: 240, inBep: 240, inTem: 240, kieuBill: 6, kieuBep: 6, kieuTem: 6, nhomTem: 2000, temTuDong: 1 };
 
 function sach_(o) { var r = Object.assign({}, o); delete r._r; return r; }
 function cauHinh_() {
@@ -729,6 +741,10 @@ function doiTenDm_(loai, cu, moi) {
     x[cot] = ds.join(', ');
     sua_(bang, x);
   });
+  if (loai === 'nhom') {
+    var tem = tachDs_(cauHinh_().nhomTem), vt = tem.indexOf(cu);
+    if (vt >= 0) { if (moi) tem[vt] = moi; else tem.splice(vt, 1); luuCauHinh_({ nhomTem: tem.join(', ') }); }
+  }
   if (loai === 'khuvuc') {
     doc_('DonMo').forEach(function (o) { if (o.khuVuc === cu) { o.khuVuc = moi; luu_(o); } });
     danhDau_('bv');
@@ -760,12 +776,14 @@ function luuCauHinh_(a) {
     a[k] = n;
   });
   if (a.soTk !== undefined) taiKhoanNhan_(a);
+  kiemCauHinhIn_(a);
   Object.keys(CAU_HINH_).forEach(function (k) {
     if (a[k] === undefined) return;
     var v = chu_(a[k], CAU_HINH_[k]), x = doc_('CauHinh').filter(function (c) { return c.khoa === k; })[0];
     if (k === 'khoGiay') v = v === '58' ? '58' : '80';
     if (x) { x.giaTri = v; sua_('CauHinh', x); } else them_('CauHinh', { khoa: k, giaTri: v });
   });
+  CacheService.getScriptCache().remove('ganin');
   return xongDm_();
 }
 
@@ -980,7 +998,7 @@ function caiDat() {
     p.setProperty('DB_ID', ss.getId());
   }
   if (!p.getProperty('KHOA_KY')) p.setProperty('KHOA_KY', Utilities.getUuid() + Utilities.getUuid());
-  CacheService.getScriptCache().removeAll(['props', 'tk', 'bv', 'cv']);
+  CacheService.getScriptCache().removeAll(['props', 'tk', 'bv', 'cv', 'mayin', 'ganin']);
   BANG_ = {}; PROPS_ = null; SS_ = null;
   ss.setSpreadsheetTimeZone(MUI_GIO);
   Object.keys(LUOC_DO_).forEach(function (ten) { if (!ss.getSheetByName(ten)) taoSheet_(ss, ten); });
@@ -1056,3 +1074,218 @@ function duLieuMau_() {
   themNhieu_('CauHinh', [['tenQuan', 'Quán của bạn'], ['diaChi', ''], ['dienThoai', ''], ['loiCam', 'Xin cảm ơn quý khách!'], ['wifi', ''], ['khoGiay', '80'], ['temRong', '50'], ['temCao', '30']]
     .map(function (x) { return { khoa: x[0], giaTri: x[1] }; }));
 }
+
+/**
+ * In thẳng ra máy in. Trình duyệt vẽ tờ cần in thành ảnh rồi gửi lên đây, phần mềm trên máy tính ở quầy
+ * (may-in/PhanMemIn.cs) hỏi liên tục để lấy về in. Lệnh in chỉ nằm trong bộ nhớ tạm, quá 1 phút thì bỏ.
+ */
+var LINK_APP_ = ''; // dev/trien-khai.js điền link /exec khi đẩy lên Apps Script
+var CHO_LAU_ = 25000;   // mỗi lần hỏi được giữ lại tối đa bấy nhiêu, có việc thì trả lời ngay
+var MAT_MAY_ = 50000;   // không thấy máy tính hỏi lâu hơn mức này thì coi là đã tắt
+var CHO_NHAN_ = 12000;  // máy tính không nhận lệnh sau bấy lâu thì hủy lệnh
+var CHO_IN_ = 32000;    // nhận rồi mà không báo lại sau bấy lâu thì thôi chờ
+var MANH_ = 90000;      // mỗi mục trong bộ nhớ tạm chứa tối đa 100 KB
+var PHIEU_ = { bill: 'Bill', bep: 'Bep', tem: 'Tem' };
+var MAY_API_ = { ghep: ghepMay_, cho: choViec_, kq: kqIn_ };
+
+function nho_() { return CacheService.getScriptCache(); }
+function luc_() { return new Date().getTime(); }
+function docNho_(k) { var s = nho_().get(k); return s ? JSON.parse(s) : null; }
+function ghiNho_(k, v, giay) { nho_().put(k, JSON.stringify(v), giay); }
+
+/** Cửa cho phần mềm in. Không có phiên đăng nhập: mỗi máy tính có khóa riêng, lấy được nhờ mã cài đặt dùng một lần. */
+function doPost(e) {
+  BANG_ = {};
+  PROPS_ = null;
+  var ra;
+  try {
+    var a = JSON.parse(e.postData.contents);
+    if (!prop_('DB_ID')) throw loi_('App chưa được cài đặt.');
+    if (!Object.prototype.hasOwnProperty.call(MAY_API_, a.viec)) throw loi_('Không có chức năng này.');
+    ra = MAY_API_[a.viec](a);
+  } catch (x) {
+    if (!x.cuaApp) console.error(x && x.stack || x);
+    ra = { ok: false, go: x.code === 'GO', loi: x.cuaApp ? x.message : 'Máy chủ đang bận, bạn thử lại sau.' };
+  }
+  return ContentService.createTextOutput(JSON.stringify(ra)).setMimeType(ContentService.MimeType.JSON);
+}
+
+// ---------- danh sách máy tính ----------
+function docMay_() { return JSON.parse(PropertiesService.getScriptProperties().getProperty('MAY_IN') || '[]'); }
+function dsMay_() {
+  var ds = docNho_('mayin');
+  if (!ds) { ds = docMay_(); ghiNho_('mayin', ds, 600); }
+  return ds;
+}
+function luuMay_(ds) {
+  PropertiesService.getScriptProperties().setProperty('MAY_IN', JSON.stringify(ds));
+  ghiNho_('mayin', ds, 600);
+}
+function bamKhoa_(khoa) { return kyTen_('mayin.' + String(khoa || '')); }
+function dungMay_(ds, a) {
+  return ds.filter(function (m) { return m.id === a.id && bangNhau_(m.bam, bamKhoa_(a.khoa)); })[0];
+}
+function kiemMay_(a) {
+  // bản nhớ tạm có thể cũ, phải đọc lại bản gốc trước khi bảo máy tính tự gỡ
+  var m = dungMay_(dsMay_(), a || {}) || dungMay_(docMay_(), a || {});
+  if (!m) throw loi_('Máy tính này không còn kết nối với app.', 'GO');
+  return m;
+}
+function ghepMay_(a) {
+  return coKhoa_(function () {
+    var k = 'ghep_' + bamKhoa_(a.ma).slice(0, 40);
+    if (!a.ma || !nho_().get(k)) throw loi_('File cài đặt đã dùng rồi hoặc quá 60 phút. Bạn bấm tải lại ở trang Máy in.');
+    nho_().remove(k);
+    var ds = docMay_(), cu = a.cu && dungMay_(ds, a.cu), khoa = Utilities.getUuid() + Utilities.getUuid();
+    var m = cu || { id: maMoi_('t') };
+    if (!cu && ds.length >= 10) throw loi_('Đã kết nối 10 máy tính. Bạn gỡ bớt ở trang Máy in.');
+    m.ten = chu_(a.ten, 60) || 'Máy tính';
+    m.bam = bamKhoa_(khoa);
+    if (!cu) ds.push(m);
+    nho_().remove('in_h_' + m.id);
+    luuMay_(ds);
+    return { ok: true, id: m.id, khoa: khoa };
+  });
+}
+
+// ---------- hàng chờ in của từng máy tính ----------
+function docHang_(may) { return docNho_('in_h_' + may) || { luc: 0, ds: [] }; }
+function suaHang_(may, viec) {
+  return coKhoa_(function () {
+    var h = docHang_(may), kq = viec(h), gio = luc_();
+    h.ds = h.ds.filter(function (x) { return gio - x.t < 120000; });
+    ghiNho_('in_h_' + may, h, 21600);
+    return kq;
+  }, true);
+}
+function conCho_(x) { return !x.nhan && luc_() - x.t < 60000; }
+
+/** Phần mềm in hỏi việc. Giữ câu hỏi lại tới khi có việc để in ra ngay, và để đỡ tốn lượt gọi. */
+function choViec_(a) {
+  var m = kiemMay_(a), dau = luc_();
+  ghiNho_('may_' + m.id, { t: dau, ban: chu_(a.ban, 20), in: (Array.isArray(a.in) ? a.in : []).slice(0, 40).map(function (x) { return { t: String(x.t).slice(0, 220), l: chu_(x.l, 80), ao: x.ao ? 1 : 0 }; }) }, 21600);
+  for (;;) {
+    var h = docHang_(m.id);
+    if (h.go) throw loi_('Máy tính này đã được gỡ khỏi app.', 'GO');
+    if (h.ds.some(conCho_)) {
+      var viec = nhanViec_(m.id);
+      if (viec.length) return { ok: true, viec: viec };
+    }
+    if (luc_() - dau >= CHO_LAU_) return { ok: true, viec: [] };
+    Utilities.sleep(luc_() - h.luc < 600000 ? 400 : 1200); // quán đang vắng thì hỏi thưa hơn
+  }
+}
+function nhanViec_(may) {
+  var ds = suaHang_(may, function (h) {
+    return h.ds.filter(conCho_).map(function (x) { x.nhan = luc_(); return x; });
+  });
+  return ds.map(function (x) {
+    var s = '';
+    for (var i = 0; i < x.n; i++) {
+      var p = nho_().get('in_v_' + x.id + '_' + i);
+      if (p === null) { ghiNho_('in_k_' + x.id, { loi: 'Lệnh in bị mất giữa đường.' }, 300); return null; }
+      s += p;
+    }
+    return JSON.parse(s);
+  }).filter(Boolean);
+}
+function kqIn_(a) {
+  kiemMay_(a);
+  ghiNho_('in_k_' + chu_(a.ma, 40), { loi: chu_(a.loi, 300) }, 300);
+  return { ok: true };
+}
+
+// ---------- gọi từ trình duyệt ----------
+function ganIn_(loai) {
+  var g = docNho_('ganin');
+  if (!g) { g = cauHinh_(); ghiNho_('ganin', g, 600); }
+  var v = g['in' + PHIEU_[loai]], i = v.indexOf(':');
+  return i < 0 ? null : { may: v.slice(0, i), in: v.slice(i + 1), kieu: g['kieu' + PHIEU_[loai]] };
+}
+/** Nhận một tờ (hoặc một loạt tem) đã vẽ thành ảnh, xếp vào hàng chờ của máy tính được chọn cho loại phiếu đó. */
+function guiIn_(a) {
+  if (!Object.prototype.hasOwnProperty.call(PHIEU_, a.loai)) throw loi_('Loại phiếu chưa đúng.');
+  var g = ganIn_(a.loai), rong = soLuong_(a.rong), cao = Math.ceil(Number(a.cao));
+  if (!g) throw loi_('Chưa chọn máy in cho loại phiếu này ở trang Máy in.');
+  var dung = Array.isArray(a.trang) && a.trang.length && a.trang.length <= 200 && rong && cao > 0 && cao < 20000 && a.trang.every(function (t) {
+    return Array.isArray(t) && t.length && t.length <= 20 && t.every(function (s) { return typeof s === 'string' && /^iVBOR[A-Za-z0-9+\/]+=*$/.test(s); });
+  });
+  if (!dung) throw loi_('Nội dung in chưa đúng.');
+  var m = dsMay_().filter(function (x) { return x.id === g.may; })[0], mat = m && docNho_('may_' + m.id);
+  if (!m) throw loi_('Máy tính nối máy in đã bị gỡ. Quản lý chọn lại ở trang Máy in.');
+  if (!mat || luc_() - mat.t > MAT_MAY_) throw loi_('Máy tính ' + m.ten + ' đang tắt, mất mạng hoặc chưa mở phần mềm in.');
+  var id = maMoi_('i'), s = JSON.stringify({ id: id, loai: a.loai, ten: chu_(a.ten, 60), in: g.in, kieu: g.kieu, rong: rong, cao: cao, trang: a.trang }), n = Math.ceil(s.length / MANH_);
+  if (n > 20) throw loi_('Tờ in dài quá.');
+  for (var i = 0; i < n; i++) nho_().put('in_v_' + id + '_' + i, s.slice(i * MANH_, (i + 1) * MANH_), 180);
+  suaHang_(m.id, function (h) { h.luc = luc_(); h.ds.push({ id: id, t: h.luc, n: n }); });
+  return { id: id, may: m.id };
+}
+/** Chờ kết quả một lệnh in: { xong } hoặc { loi } hoặc { cho } nếu cần hỏi tiếp. */
+function xemIn_(a) {
+  var id = chu_(a.id, 40), may = chu_(a.may, 40), dau = luc_(), tim = function (h) { return h.ds.filter(function (x) { return x.id === id; })[0]; };
+  for (;;) {
+    var kq = docNho_('in_k_' + id);
+    if (kq) return kq.loi ? { loi: kq.loi } : { xong: true };
+    var x = tim(docHang_(may));
+    if (!x) return { loi: 'Lệnh in đã quá hạn.' };
+    if (!x.nhan && luc_() - x.t > CHO_NHAN_) {
+      // hủy trong khóa: máy tính có bật lại ngay lúc này cũng không in tờ đã báo là hỏng
+      var huy = suaHang_(may, function (h) { var y = tim(h); if (y && y.nhan) return false; h.ds = h.ds.filter(function (z) { return z !== y; }); return true; });
+      if (huy) return { loi: 'Máy tính nối máy in không trả lời. Xem máy tính có bật và có mạng không.' };
+    }
+    if (x.nhan && luc_() - x.nhan > CHO_IN_) return { loi: 'Máy in chưa báo lại. Bạn xem giấy đã ra chưa rồi hãy in lại.' };
+    if (luc_() - dau >= CHO_LAU_) return { cho: true };
+    Utilities.sleep(400);
+  }
+}
+
+// ---------- trang Máy in ----------
+function mayIn_() {
+  return { ban: BAN_MAY_IN_, may: dsMay_().map(function (m) {
+    var mat = docNho_('may_' + m.id) || { t: 0, in: [] };
+    return { id: m.id, ten: m.ten, song: luc_() - mat.t < MAT_MAY_, ban: mat.ban || '', in: mat.in };
+  }) };
+}
+function goMay_(a) {
+  luuMay_(docMay_().filter(function (m) { return m.id !== a.id; }));
+  nho_().remove('may_' + chu_(a.id, 40));
+  ghiNho_('in_h_' + chu_(a.id, 40), { go: 1, luc: 0, ds: [] }, 600);
+  var c = cauHinh_(), bo = {};
+  Object.keys(PHIEU_).forEach(function (k) { if (c['in' + PHIEU_[k]].indexOf(a.id + ':') === 0) bo['in' + PHIEU_[k]] = ''; });
+  return luuCauHinh_(bo);
+}
+/** Kiểm tra các mục cấu hình của trang Máy in trước khi ghi. */
+function kiemCauHinhIn_(a) {
+  Object.keys(PHIEU_).forEach(function (k) {
+    var i = 'in' + PHIEU_[k], kieu = 'kieu' + PHIEU_[k];
+    if (a[i] && !docMay_().some(function (m) { return String(a[i]).indexOf(m.id + ':') === 0; })) throw loi_('Máy in vừa chọn không còn kết nối. Bạn tải lại trang Máy in.');
+    if (a[kieu] !== undefined && ['', 'tho', 'driver'].indexOf(a[kieu]) < 0) throw loi_('Kiểu in chưa đúng.');
+  });
+  if (a.nhomTem !== undefined) a.nhomTem = dsTheoDm_('nhom', tachDs_(a.nhomTem));
+  if (a.temTuDong !== undefined) a.temTuDong = a.temTuDong ? '1' : '';
+}
+
+// ---------- bộ cài ----------
+function linkApp_() {
+  var s = LINK_APP_;
+  if (!s) try { s = ScriptApp.getService().getUrl(); } catch (e) { s = ''; }
+  if (!/^https?:\/\/[\w.:-]+\/[\w.\/-]*$/.test(s || '') || /\/dev$/.test(s)) throw loi_('App chưa biết link của chính nó nên chưa tạo được file cài. Bạn mở app bằng link kết thúc bằng /exec.');
+  return s;
+}
+/** File .cmd ngắn: nó tải bộ cài từ app về chạy, kèm mã dùng một lần trong 60 phút. */
+function taoBoCai_() {
+  var ma = hex_(Utilities.computeHmacSha256Signature(Utilities.getUuid(), Utilities.getUuid(), Utilities.Charset.UTF_8)), link = linkApp_();
+  nho_().put('ghep_' + bamKhoa_(ma).slice(0, 40), '1', 3600);
+  return { ten: 'CaiDat-PhanMemIn-SoQuay.cmd', than: ['@echo off', 'chcp 65001 >nul', 'title Cai phan mem in So Quay', 'echo Dang cai phan mem in So Quay...',
+    'powershell -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12; $w=New-Object Net.WebClient; $w.Encoding=[Text.Encoding]::UTF8; iex $w.DownloadString(\'' + link + '?caidat=' + ma + '\')"',
+    'echo.', 'pause', ''].join('\r\n') };
+}
+/** Nội dung bộ cài cho đường dẫn ?caidat=... Mã sai hoặc hết hạn thì chỉ in ra một câu nhắc. */
+function boCai_(ma) {
+  var dung = /^[0-9a-f]{64}$/.test(ma) && prop_('DB_ID') && nho_().get('ghep_' + bamKhoa_(ma).slice(0, 40));
+  return dung ? BO_CAI_.split('__LINK__').join(linkApp_()).split('__MA__').join(ma)
+    : "Write-Host 'File cài đặt này đã dùng rồi hoặc quá 60 phút. Bạn quay lại trang Máy in và bấm tải lại.' -ForegroundColor Red";
+}
+
+var BAN_MAY_IN_ = "1.0.0";
+var BO_CAI_ = "# Bộ cài phần mềm in của Sổ Quầy. App điền link, mã cài đặt và mã nguồn vào các chỗ có hai gạch dưới rồi đưa cho file .cmd tải về chạy.\n$ErrorActionPreference = 'Stop'\n$ProgressPreference = 'SilentlyContinue'\ntry { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch { }\n$nguon = @'\n// Phần mềm in của Sổ Quầy, chạy nền trên máy tính Windows ở quầy.\n// Nó hỏi app xem có gì cần in, nhận hình đã vẽ sẵn rồi đưa thẳng ra máy in, không hiện cửa sổ in.\n// Được biên dịch ngay trên máy lúc cài bằng .NET Framework có sẵn trong Windows nên chỉ dùng cú pháp C# 5.\nusing System;\nusing System.Collections;\nusing System.Collections.Concurrent;\nusing System.Collections.Generic;\nusing System.Diagnostics;\nusing System.Drawing;\nusing System.Drawing.Drawing2D;\nusing System.Drawing.Imaging;\nusing System.Drawing.Printing;\nusing System.IO;\nusing System.Linq;\nusing System.Net;\nusing System.Reflection;\nusing System.Runtime.InteropServices;\nusing System.Security.Cryptography;\nusing System.Text;\nusing System.Text.RegularExpressions;\nusing System.Threading;\nusing System.Web.Script.Serialization;\nusing System.Windows.Forms;\nusing Microsoft.Win32;\n\n[assembly: AssemblyTitle(\"Sổ Quầy - phần mềm in\")]\n[assembly: AssemblyProduct(\"Sổ Quầy\")]\n[assembly: AssemblyVersion(SoQuayIn.Chinh.BAN + \".0\")]\n\nnamespace SoQuayIn\n{\n    static class Chinh\n    {\n        public const string BAN = \"1.0.0\";\n        const string KHOA_RUN = @\"Software\\Microsoft\\Windows\\CurrentVersion\\Run\", TEN = \"SoQuayIn\";\n        static readonly string thuMuc = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), TEN);\n        static readonly string tepCauHinh = Path.Combine(thuMuc, \"cau-hinh.dat\");\n        public static readonly string TepNhatKy = Path.Combine(thuMuc, \"nhat-ky.txt\");\n\n        [STAThread]\n        static int Main(string[] a)\n        {\n            ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072; // TLS 1.2\n            ServicePointManager.Expect100Continue = false;\n            ServicePointManager.DefaultConnectionLimit = 16;\n            Directory.CreateDirectory(thuMuc);\n            if (a.Length == 3 && a[0] == \"--ghep\") return Ghep(a[1], a[2]);\n\n            bool moi;\n            using (var mot = new Mutex(true, @\"Local\\\" + TEN, out moi))\n            {\n                if (!moi) return 0;\n                var c = DocCauHinh();\n                if (c == null) { NhatKy(\"Chưa kết nối với app nào nên không chạy.\"); return 1; }\n                Application.EnableVisualStyles();\n                new Khay(new App(c)).Chay();\n                GC.KeepAlive(mot);\n            }\n            return 0;\n        }\n\n        /// <summary>Đổi mã cài đặt dùng một lần lấy khóa riêng của máy tính này. Bộ cài đọc câu trả lời qua stdout.</summary>\n        static int Ghep(string link, string ma)\n        {\n            string loi = \"\";\n            try\n            {\n                var yc = new Dictionary<string, object> { { \"viec\", \"ghep\" }, { \"ma\", ma }, { \"ten\", Environment.MachineName }, { \"ban\", BAN } };\n                var cu = DocCauHinh();\n                if (cu != null && cu[\"link\"] == link) yc[\"cu\"] = new Dictionary<string, object> { { \"id\", cu[\"id\"] }, { \"khoa\", cu[\"khoa\"] } };\n                var r = Mang.Goi(link, yc, 60000);\n                if (!Mang.Dung(r, \"ok\")) loi = Mang.Chu(r, \"loi\");\n                else\n                {\n                    var c = new Dictionary<string, string> { { \"link\", link }, { \"id\", Mang.Chu(r, \"id\") }, { \"khoa\", Mang.Chu(r, \"khoa\") } };\n                    var than = Encoding.UTF8.GetBytes(new JavaScriptSerializer().Serialize(c));\n                    File.WriteAllBytes(tepCauHinh, ProtectedData.Protect(than, null, DataProtectionScope.CurrentUser));\n                    using (var k = Registry.CurrentUser.CreateSubKey(KHOA_RUN)) k.SetValue(TEN, \"\\\"\" + Application.ExecutablePath + \"\\\"\");\n                    NhatKy(\"Đã kết nối, bản \" + BAN);\n                }\n            }\n            catch (Exception e) { loi = e.Message; NhatKy(\"Kết nối hỏng: \" + e); }\n            using (var w = new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false))) w.Write(loi);\n            return loi == \"\" ? 0 : 1;\n        }\n\n        static Dictionary<string, string> DocCauHinh()\n        {\n            try\n            {\n                if (!File.Exists(tepCauHinh)) return null;\n                var than = ProtectedData.Unprotect(File.ReadAllBytes(tepCauHinh), null, DataProtectionScope.CurrentUser);\n                return new JavaScriptSerializer().Deserialize<Dictionary<string, string>>(Encoding.UTF8.GetString(than));\n            }\n            catch (Exception e) { NhatKy(\"Không đọc được cấu hình: \" + e.Message); return null; }\n        }\n\n        /// <summary>Quản lý bấm gỡ trong app: thôi chạy cùng Windows và quên khóa.</summary>\n        public static void GoBo()\n        {\n            NhatKy(\"Máy tính này đã được gỡ khỏi app.\");\n            try { using (var k = Registry.CurrentUser.OpenSubKey(KHOA_RUN, true)) if (k != null) k.DeleteValue(TEN, false); } catch (Exception e) { NhatKy(e.Message); }\n            try { File.Delete(tepCauHinh); } catch (Exception e) { NhatKy(e.Message); }\n        }\n\n        static readonly object khoaNk = new object();\n        public static void NhatKy(string s)\n        {\n            lock (khoaNk)\n                try\n                {\n                    var f = new FileInfo(TepNhatKy);\n                    if (f.Exists && f.Length > 500000) { File.Copy(TepNhatKy, TepNhatKy + \".cu\", true); File.Delete(TepNhatKy); }\n                    File.AppendAllText(TepNhatKy, DateTime.Now.ToString(\"yyyy-MM-dd HH:mm:ss \") + s + Environment.NewLine, new UTF8Encoding(true));\n                }\n                catch { /* không ghi được nhật ký thì vẫn phải in */ }\n        }\n    }\n\n    /// <summary>Biểu tượng cạnh đồng hồ.</summary>\n    class Khay : ApplicationContext\n    {\n        readonly App app;\n        readonly NotifyIcon bt;\n        readonly SynchronizationContext giaoDien;\n\n        public Khay(App app)\n        {\n            this.app = app;\n            using (new Control()) { } // tạo SynchronizationContext của WinForms cho luồng này\n            giaoDien = SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext();\n            bt = new NotifyIcon { Icon = VeBieuTuong(), Visible = true, Text = \"Sổ Quầy - phần mềm in: đang kết nối\" };\n            var m = new ContextMenuStrip();\n            m.Items.Add(new ToolStripMenuItem(\"Sổ Quầy - phần mềm in \" + Chinh.BAN) { Enabled = false });\n            m.Items.Add(\"Mở nhật ký\", null, (s, e) => { try { Process.Start(Chinh.TepNhatKy); } catch (Exception x) { Chinh.NhatKy(x.Message); } });\n            m.Items.Add(\"Tắt phần mềm in\", null, (s, e) => ExitThread());\n            bt.ContextMenuStrip = m;\n            app.DoiTrangThai += duoc => giaoDien.Post(_ => { bt.Text = \"Sổ Quầy - phần mềm in: \" + (duoc ? \"đang chạy\" : \"mất kết nối\"); }, null);\n            app.BiGo += () => giaoDien.Post(_ => ExitThread(), null);\n        }\n        public void Chay() { app.BatDau(); Application.Run(this); }\n        protected override void ExitThreadCore() { bt.Visible = false; bt.Dispose(); base.ExitThreadCore(); }\n\n        static Icon VeBieuTuong()\n        {\n            using (var b = new Bitmap(32, 32))\n            {\n                using (var g = Graphics.FromImage(b))\n                using (var xanh = new SolidBrush(Color.FromArgb(39, 111, 214)))\n                {\n                    g.SmoothingMode = SmoothingMode.AntiAlias;\n                    g.FillRectangle(xanh, 2, 11, 28, 14);\n                    g.FillRectangle(Brushes.White, 8, 3, 16, 10); g.DrawRectangle(Pens.SteelBlue, 8, 3, 16, 10);\n                    g.FillRectangle(Brushes.White, 8, 18, 16, 11); g.DrawRectangle(Pens.SteelBlue, 8, 18, 16, 11);\n                }\n                return Icon.FromHandle(b.GetHicon());\n            }\n        }\n    }\n\n    static class Mang\n    {\n        public static Dictionary<string, object> Goi(string link, Dictionary<string, object> yc, int hanMs)\n        {\n            var js = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };\n            var than = Encoding.UTF8.GetBytes(js.Serialize(yc));\n            var rq = (HttpWebRequest)WebRequest.Create(link);\n            rq.Method = \"POST\";\n            rq.ContentType = \"application/json; charset=utf-8\";\n            rq.UserAgent = \"SoQuayIn/\" + Chinh.BAN;\n            rq.Timeout = rq.ReadWriteTimeout = hanMs;\n            rq.ContentLength = than.Length;\n            using (var s = rq.GetRequestStream()) s.Write(than, 0, than.Length);\n            string t;\n            using (var tl = rq.GetResponse())\n            using (var d = new StreamReader(tl.GetResponseStream(), Encoding.UTF8)) t = d.ReadToEnd();\n            if (!t.TrimStart().StartsWith(\"{\")) throw new Exception(\"App trả lời không đúng. Kiểm tra lại link app có mở được khi chưa đăng nhập Google không.\");\n            return js.Deserialize<Dictionary<string, object>>(t);\n        }\n        public static string Chu(Dictionary<string, object> d, string k) { object v; return d.TryGetValue(k, out v) && v != null ? Convert.ToString(v) : \"\"; }\n        public static bool Dung(Dictionary<string, object> d, string k) { object v; return d.TryGetValue(k, out v) && v is bool && (bool)v; }\n        public static int So(Dictionary<string, object> d, string k) { object v; return d.TryGetValue(k, out v) && v != null ? Convert.ToInt32(v) : 0; }\n    }\n\n    class ViecIn\n    {\n        public string Id, Ten, Loai, May, Kieu;\n        public int Rong, Cao;                 // khổ trang, mm\n        public List<List<string>> Trang = new List<List<string>>(); // mỗi trang gồm nhiều mảnh ảnh PNG xếp từ trên xuống\n        public DateTime Nhan = DateTime.UtcNow;\n\n        public ViecIn(Dictionary<string, object> d)\n        {\n            Id = Mang.Chu(d, \"id\"); Ten = Mang.Chu(d, \"ten\"); Loai = Mang.Chu(d, \"loai\"); May = Mang.Chu(d, \"in\"); Kieu = Mang.Chu(d, \"kieu\");\n            Rong = Mang.So(d, \"rong\"); Cao = Mang.So(d, \"cao\");\n            foreach (IEnumerable t in (IEnumerable)d[\"trang\"]) Trang.Add(t.Cast<object>().Select(x => (string)x).ToList());\n        }\n        public IEnumerable<Bitmap> DocTrang()\n        {\n            foreach (var manh in Trang)\n            {\n                var ds = manh.Select(s => { using (var m = new MemoryStream(Convert.FromBase64String(s))) using (var b = new Bitmap(m)) return new Bitmap(b); }).ToList();\n                var ca = new Bitmap(ds.Max(b => b.Width), ds.Sum(b => b.Height), PixelFormat.Format24bppRgb);\n                using (var g = Graphics.FromImage(ca))\n                {\n                    g.Clear(Color.White);\n                    int y = 0;\n                    foreach (var b in ds) { g.DrawImage(b, new Rectangle(0, y, b.Width, b.Height)); y += b.Height; b.Dispose(); }\n                }\n                yield return ca;\n            }\n        }\n    }\n\n    /// <summary>Hỏi app liên tục để nhận việc. Mỗi máy in có một hàng riêng, máy này kẹt thì máy kia vẫn in.</summary>\n    class App\n    {\n        public event Action<bool> DoiTrangThai = delegate { };\n        public event Action BiGo = delegate { };\n        readonly string link, id, khoa;\n        readonly ConcurrentDictionary<string, BlockingCollection<ViecIn>> tho = new ConcurrentDictionary<string, BlockingCollection<ViecIn>>();\n        readonly ManualResetEvent coMayIn = new ManualResetEvent(false);\n        volatile List<TinhTrang> mayIn = new List<TinhTrang>();\n\n        public App(Dictionary<string, string> c) { link = c[\"link\"]; id = c[\"id\"]; khoa = c[\"khoa\"]; }\n\n        public void BatDau()\n        {\n            Chinh.NhatKy(\"Bắt đầu chạy, bản \" + Chinh.BAN);\n            Luong(XemMayIn); Luong(HoiViec);\n        }\n        static void Luong(ThreadStart f) { new Thread(f) { IsBackground = true }.Start(); }\n\n        Dictionary<string, object> YeuCau(string viec) { return new Dictionary<string, object> { { \"viec\", viec }, { \"id\", id }, { \"khoa\", khoa }, { \"ban\", Chinh.BAN } }; }\n\n        /// <summary>Máy in mạng đang tắt có thể làm Windows trả lời chậm, nên xem tình trạng ở luồng riêng.</summary>\n        void XemMayIn()\n        {\n            for (;;)\n            {\n                try { mayIn = TinhTrang.TatCa(); } catch (Exception e) { Chinh.NhatKy(\"Không đọc được danh sách máy in: \" + e.Message); }\n                coMayIn.Set();\n                Thread.Sleep(10000);\n            }\n        }\n\n        void HoiViec()\n        {\n            coMayIn.WaitOne(15000);\n            int loi = 0;\n            for (;;)\n            {\n                try\n                {\n                    var yc = YeuCau(\"cho\");\n                    yc[\"ten\"] = Environment.MachineName;\n                    yc[\"in\"] = mayIn.Select(m => new Dictionary<string, object> { { \"t\", m.Ten }, { \"l\", m.Loi }, { \"ao\", m.Ao } }).ToList();\n                    var r = Mang.Goi(link, yc, 90000);\n                    if (Mang.Dung(r, \"go\")) { Chinh.GoBo(); BiGo(); return; }\n                    if (!Mang.Dung(r, \"ok\")) throw new Exception(Mang.Chu(r, \"loi\"));\n                    if (loi > 0) Chinh.NhatKy(\"Đã kết nối lại\");\n                    loi = 0; DoiTrangThai(true);\n                    foreach (Dictionary<string, object> d in (IEnumerable)r[\"viec\"]) Giao(new ViecIn(d));\n                }\n                catch (Exception e)\n                {\n                    if (++loi == 1) Chinh.NhatKy(\"Mất kết nối: \" + e.Message);\n                    DoiTrangThai(false);\n                    Thread.Sleep(Math.Min(30, 2 * loi) * 1000);\n                }\n            }\n        }\n\n        void Giao(ViecIn v)\n        {\n            tho.GetOrAdd(v.May, ten =>\n            {\n                var hang = new BlockingCollection<ViecIn>();\n                Luong(() => { foreach (var x in hang.GetConsumingEnumerable()) Lam(x); });\n                return hang;\n            }).Add(v);\n        }\n\n        void Lam(ViecIn v)\n        {\n            string loi;\n            try\n            {\n                // app chờ 30 giây là báo chưa in được và mời bấm In lại, nên việc kẹt quá lâu thì bỏ, không để in hai lần\n                loi = (DateTime.UtcNow - v.Nhan).TotalSeconds > 10 ? \"Máy in \" + v.May + \" đang bận in tờ khác.\" : MayIn.In(v, () => BaoKq(v, \"\"));\n            }\n            catch (Exception e) { loi = \"Máy in \" + v.May + \" báo lỗi: \" + e.Message; Chinh.NhatKy(e.ToString()); }\n            Chinh.NhatKy((loi == \"\" ? \"Đã in \" : \"Chưa in được \") + v.Ten + \" ra \" + v.May + (loi == \"\" ? \"\" : \": \" + loi));\n            BaoKq(v, loi);\n        }\n\n        void BaoKq(ViecIn v, string loi)\n        {\n            if (v.Id == \"\") return; // đã báo rồi\n            var yc = YeuCau(\"kq\"); yc[\"ma\"] = v.Id; yc[\"loi\"] = loi;\n            v.Id = \"\";\n            for (int k = 0; k < 3; k++)\n                try { Mang.Goi(link, yc, 30000); return; }\n                catch (Exception e) { Chinh.NhatKy(\"Chưa báo được kết quả: \" + e.Message); Thread.Sleep(1000); }\n        }\n    }\n\n    /// <summary>Một máy in cài trong Windows và tình trạng hiện tại. Loi rỗng là sẵn sàng.</summary>\n    class TinhTrang\n    {\n        public string Ten, Loi;\n        public bool Ao, Nhiet;\n        static readonly ConcurrentDictionary<string, bool> nhoNhiet = new ConcurrentDictionary<string, bool>();\n\n        public static List<TinhTrang> TatCa()\n        {\n            return PrinterSettings.InstalledPrinters.Cast<string>().Select(Doc).Where(x => x != null).ToList();\n        }\n\n        public static TinhTrang Doc(string ten)\n        {\n            IntPtr h;\n            if (!Spool.OpenPrinter(ten, out h, IntPtr.Zero)) return null;\n            try\n            {\n                int can;\n                Spool.GetPrinter(h, 2, IntPtr.Zero, 0, out can);\n                if (can <= 0) return null;\n                var o = Marshal.AllocHGlobal(can);\n                try\n                {\n                    if (!Spool.GetPrinter(h, 2, o, can, out can)) return null;\n                    var p = (Spool.PRINTER_INFO_2)Marshal.PtrToStructure(o, typeof(Spool.PRINTER_INFO_2));\n                    string cong = p.pPortName ?? \"\", driver = p.pDriverName ?? \"\";\n                    return new TinhTrang\n                    {\n                        Ten = ten, Loi = ChuLoi(p.Status, p.Attributes),\n                        Ao = Regex.IsMatch(cong, @\"^(PORTPROMPT|NUL|SHRFAX|XPSPORT|FILE):\", RegexOptions.IgnoreCase) || Regex.IsMatch(ten + \"|\" + driver, @\"OneNote|Print to PDF|XPS Document|\\bFax\\b|PDF (Writer|Printer|Creator)\", RegexOptions.IgnoreCase),\n                        Nhiet = nhoNhiet.GetOrAdd(ten + \"|\" + driver, _ => LaMayNhiet(ten, driver))\n                    };\n                }\n                finally { Marshal.FreeHGlobal(o); }\n            }\n            finally { Spool.ClosePrinter(h); }\n        }\n\n        static string ChuLoi(uint s, uint thuocTinh)\n        {\n            if ((thuocTinh & 0x400) != 0 || (s & 0x80) != 0 || (s & 0x1000) != 0) return \"Đang tắt hoặc chưa cắm dây\";\n            if ((s & 0x10) != 0) return \"Hết giấy\";\n            if ((s & 0x8) != 0) return \"Kẹt giấy\";\n            if ((s & 0x400000) != 0) return \"Nắp máy đang mở\";\n            if ((s & 0x1) != 0) return \"Đang tạm dừng trong Windows\";\n            if ((s & (0x2 | 0x40 | 0x100000)) != 0) return \"Đang báo lỗi\";\n            return \"\";\n        }\n\n        /// <summary>Máy in bill dùng giấy cuộn hẹp thì nhận lệnh ESC/POS. Máy in văn phòng khổ A4 mà nhận lệnh này sẽ in ra chữ rác.</summary>\n        static bool LaMayNhiet(string ten, string driver)\n        {\n            if (Regex.IsMatch(ten + \"|\" + driver, @\"\\bPOS|XP-|xprinter|receipt|thermal|EPSON TM|Generic / Text|bixolon|\\bbill\\b\", RegexOptions.IgnoreCase)) return true;\n            try { var s = new PrinterSettings { PrinterName = ten }; int r = s.DefaultPageSettings.PaperSize.Width; return r > 0 && r <= 472; } // 120 mm\n            catch { return false; }\n        }\n    }\n\n    static class MayIn\n    {\n        /// <summary>In một việc. Trả về \"\" nếu xong, hoặc câu báo lỗi cho người ở quầy đọc.</summary>\n        public static string In(ViecIn v, Action daGui)\n        {\n            var tt = TinhTrang.Doc(v.May);\n            if (tt == null) return \"Máy tính không còn thấy máy in \" + v.May + \".\";\n            if (tt.Loi != \"\") return \"Máy in \" + v.May + \": \" + char.ToLower(tt.Loi[0]) + tt.Loi.Substring(1) + \".\";\n            if (v.Kieu == \"tho\" || (v.Kieu == \"\" && v.Loai != \"tem\" && tt.Nhiet && !tt.Ao)) return InTho(v);\n            // máy in ảo (PDF, OneNote) còn hỏi chỗ lưu trên máy tính, không chờ được\n            if (tt.Ao) daGui();\n            return InDriver(v, tt.Ao);\n        }\n\n        static string TenLenh(ViecIn v) { return \"Sổ Quầy \" + v.Ten + \" \" + Guid.NewGuid().ToString(\"N\").Substring(0, 6); }\n\n        // ---------- gửi thẳng lệnh ESC/POS: đúng từng chấm, tự cắt giấy, không phụ thuộc cài đặt driver ----------\n        static string InTho(ViecIn v)\n        {\n            var lenh = new MemoryStream();\n            foreach (var b in v.DocTrang()) using (b) LenhEscPos(b, lenh);\n            var than = lenh.ToArray();\n            IntPtr h;\n            if (!Spool.OpenPrinter(v.May, out h, IntPtr.Zero)) return LoiWindows(\"mở máy in \" + v.May);\n            try\n            {\n                var d = new Spool.DOC_INFO_1 { pDocName = TenLenh(v), pDatatype = \"RAW\" };\n                int so = Spool.StartDocPrinter(h, 1, d);\n                // driver kiểu mới (v4) không nhận RAW\n                if (so == 0) { d.pDatatype = \"XPS_PASS\"; so = Spool.StartDocPrinter(h, 1, d); }\n                if (so == 0) return LoiWindows(\"gửi lệnh tới \" + v.May);\n                bool duoc = Spool.StartPagePrinter(h);\n                for (int i = 0; duoc && i < than.Length; )\n                {\n                    int ghi, n = Math.Min(65536, than.Length - i);\n                    var manh = new byte[n]; Buffer.BlockCopy(than, i, manh, 0, n);\n                    duoc = Spool.WritePrinter(h, manh, n, out ghi) && ghi > 0;\n                    i += ghi;\n                }\n                Spool.EndPagePrinter(h);\n                if (!duoc) { string loi = LoiWindows(\"gửi dữ liệu tới \" + v.May); Spool.SetJob(h, so, 0, IntPtr.Zero, 5); Spool.EndDocPrinter(h); return loi; }\n                Spool.EndDocPrinter(h);\n                return ChoXong(h, so, v.May);\n            }\n            finally { Spool.ClosePrinter(h); }\n        }\n\n        public static void LenhEscPos(Bitmap b, Stream ra)\n        {\n            const int DAI = 200; // chia từng dải cho máy in bộ nhớ nhỏ\n            int rongByte = (b.Width + 7) / 8;\n            var k = b.LockBits(new Rectangle(0, 0, b.Width, b.Height), ImageLockMode.ReadOnly, PixelFormat.Format24bppRgb);\n            try\n            {\n                Ghi(ra, 0x1B, 0x40); // khởi động lại máy in\n                var dong = new byte[b.Width * 3];\n                for (int y0 = 0; y0 < b.Height; y0 += DAI)\n                {\n                    int cao = Math.Min(DAI, b.Height - y0);\n                    Ghi(ra, 0x1D, 0x76, 0x30, 0, rongByte & 255, rongByte >> 8, cao & 255, cao >> 8);\n                    for (int y = y0; y < y0 + cao; y++)\n                    {\n                        Marshal.Copy(IntPtr.Add(k.Scan0, y * k.Stride), dong, 0, dong.Length);\n                        var bit = new byte[rongByte];\n                        for (int x = 0; x < b.Width; x++)\n                            if (dong[x * 3] + dong[x * 3 + 1] + dong[x * 3 + 2] < 384) bit[x >> 3] |= (byte)(0x80 >> (x & 7));\n                        ra.Write(bit, 0, rongByte);\n                    }\n                }\n                Ghi(ra, 0x1D, 0x56, 0x42, 0); // kéo giấy tới dao rồi cắt\n            }\n            finally { b.UnlockBits(k); }\n        }\n        static void Ghi(Stream s, params int[] b) { foreach (int x in b) s.WriteByte((byte)x); }\n\n        // ---------- in qua driver Windows: máy in tem, máy in văn phòng, máy in ảo ----------\n        static string InDriver(ViecIn v, bool ao)\n        {\n            var trang = v.DocTrang().ToList();\n            string ten = TenLenh(v);\n            try\n            {\n                using (var d = new PrintDocument { DocumentName = ten, PrintController = new StandardPrintController(), OriginAtMargins = false })\n                {\n                    d.PrinterSettings.PrinterName = v.May;\n                    if (!d.PrinterSettings.IsValid) return \"Máy tính không còn thấy máy in \" + v.May + \".\";\n                    d.DefaultPageSettings.Margins = new Margins(0, 0, 0, 0);\n                    d.DefaultPageSettings.Landscape = false;\n                    d.DefaultPageSettings.PaperSize = ChonKho(d.PrinterSettings, v.Rong, v.Cao);\n                    int i = 0, daIn = 0; // trang đang in và số chấm đã in của trang đó\n                    d.PrintPage += (s, e) =>\n                    {\n                        var b = trang[i];\n                        var g = e.Graphics;\n                        float dx = g.DpiX, dy = g.DpiY;\n                        g.PageUnit = GraphicsUnit.Pixel;\n                        g.InterpolationMode = InterpolationMode.NearestNeighbor;\n                        g.PixelOffsetMode = PixelOffsetMode.Half;\n                        // ảnh vẽ 8 chấm mỗi mm, đặt giữa bề rộng giấy; gốc tọa độ của máy in nằm ở mép vùng in được\n                        float tl = 1 / 8f / 25.4f, lech = (v.Rong - b.Width / 8f) / 2 / 25.4f;\n                        float x = lech * dx - e.PageSettings.HardMarginX * dx / 100, y = -e.PageSettings.HardMarginY * dy / 100;\n                        int vua = Math.Max(8, (int)(e.PageBounds.Height / 100f * 25.4f * 8 + 4)), cao = Math.Min(b.Height - daIn, vua);\n                        g.DrawImage(b, new RectangleF((float)Math.Round(x), (float)Math.Round(y), (float)Math.Round(b.Width * tl * dx), (float)Math.Round(cao * tl * dy)), new RectangleF(0, daIn, b.Width, cao), GraphicsUnit.Pixel);\n                        daIn += cao;\n                        if (daIn >= b.Height) { i++; daIn = 0; }\n                        e.HasMorePages = i < trang.Count;\n                    };\n                    d.Print();\n                }\n                if (ao) return \"\";\n                IntPtr h;\n                if (!Spool.OpenPrinter(v.May, out h, IntPtr.Zero)) return \"\";\n                try { int so = TimLenh(h, ten); return so == 0 ? \"\" : ChoXong(h, so, v.May); }\n                finally { Spool.ClosePrinter(h); }\n            }\n            finally { trang.ForEach(b => b.Dispose()); }\n        }\n\n        /// <summary>Ưu tiên khổ có sẵn trong driver (lệch dưới 1,5 mm), không có mới dùng khổ tự đặt.</summary>\n        static PaperSize ChonKho(PrinterSettings s, int rong, int cao)\n        {\n            int r = (int)Math.Round(rong / 0.254), c = (int)Math.Round(cao / 0.254);\n            foreach (PaperSize p in s.PaperSizes) if (Math.Abs(p.Width - r) <= 6 && Math.Abs(p.Height - c) <= 6) return p;\n            return new PaperSize(\"SoQuay \" + rong + \"x\" + cao, r, c);\n        }\n\n        static int TimLenh(IntPtr h, string ten)\n        {\n            int can, n;\n            Spool.EnumJobs(h, 0, 200, 1, IntPtr.Zero, 0, out can, out n);\n            if (can <= 0) return 0;\n            var o = Marshal.AllocHGlobal(can);\n            try\n            {\n                if (!Spool.EnumJobs(h, 0, 200, 1, o, can, out can, out n)) return 0;\n                int co = Marshal.SizeOf(typeof(Spool.JOB_INFO_1));\n                for (int i = 0; i < n; i++)\n                {\n                    var j = (Spool.JOB_INFO_1)Marshal.PtrToStructure(IntPtr.Add(o, i * co), typeof(Spool.JOB_INFO_1));\n                    if (j.pDocument == ten) return (int)j.JobId;\n                }\n                return 0;\n            }\n            finally { Marshal.FreeHGlobal(o); }\n        }\n\n        /// <summary>Đợi lệnh in ra khỏi hàng chờ của Windows. Kẹt thì hủy luôn, để lát nữa máy in bật lại không tự in tờ cũ.</summary>\n        static string ChoXong(IntPtr h, int so, string may)\n        {\n            var bd = Stopwatch.StartNew();\n            while (bd.Elapsed.TotalSeconds < 18)\n            {\n                int can;\n                Spool.GetJob(h, so, 1, IntPtr.Zero, 0, out can);\n                if (can <= 0) return \"\"; // không còn trong hàng chờ: đã in xong\n                var o = Marshal.AllocHGlobal(can);\n                uint t;\n                try\n                {\n                    if (!Spool.GetJob(h, so, 1, o, can, out can)) return \"\";\n                    t = ((Spool.JOB_INFO_1)Marshal.PtrToStructure(o, typeof(Spool.JOB_INFO_1))).Status;\n                }\n                finally { Marshal.FreeHGlobal(o); }\n                if ((t & (0x80 | 0x1000)) != 0) return \"\"; // đã in\n                string loi = (t & 0x40) != 0 ? \"hết giấy\" : (t & 0x20) != 0 ? \"đang tắt hoặc chưa cắm dây\" : (t & (0x2 | 0x200 | 0x400)) != 0 ? \"đang báo lỗi\" : (t & 0x1) != 0 ? \"đang tạm dừng trong Windows\" : \"\";\n                if (loi != \"\" && bd.Elapsed.TotalSeconds > 2) { Spool.SetJob(h, so, 0, IntPtr.Zero, 5); return \"Máy in \" + may + \" \" + loi + \".\"; }\n                Thread.Sleep(200);\n            }\n            Spool.SetJob(h, so, 0, IntPtr.Zero, 5);\n            return \"Máy in \" + may + \" không in xong sau 18 giây nên lệnh đã được hủy. Xem máy in có bật, cắm dây và còn giấy không.\";\n        }\n\n        static string LoiWindows(string viec) { return \"Không \" + viec + \" được: \" + new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error()).Message; }\n    }\n\n    static class Spool\n    {\n        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]\n        public class DOC_INFO_1 { public string pDocName; public string pOutputFile; public string pDatatype; }\n\n        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]\n        public struct PRINTER_INFO_2\n        {\n            public string pServerName, pPrinterName, pShareName, pPortName, pDriverName, pComment, pLocation;\n            public IntPtr pDevMode;\n            public string pSepFile, pPrintProcessor, pDatatype, pParameters;\n            public IntPtr pSecurityDescriptor;\n            public uint Attributes, Priority, DefaultPriority, StartTime, UntilTime, Status, cJobs, AveragePPM;\n        }\n\n        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]\n        public struct JOB_INFO_1\n        {\n            public uint JobId;\n            public string pPrinterName, pMachineName, pUserName, pDocument, pDatatype, pStatus;\n            public uint Status, Priority, Position, TotalPages, PagesPrinted;\n            public long luc1, luc2; // SYSTEMTIME, 16 byte\n        }\n\n        const string DLL = \"winspool.drv\";\n        [DllImport(DLL, EntryPoint = \"OpenPrinterW\", CharSet = CharSet.Unicode, SetLastError = true)] public static extern bool OpenPrinter(string ten, out IntPtr h, IntPtr md);\n        [DllImport(DLL, SetLastError = true)] public static extern bool ClosePrinter(IntPtr h);\n        [DllImport(DLL, EntryPoint = \"GetPrinterW\", SetLastError = true)] public static extern bool GetPrinter(IntPtr h, int muc, IntPtr o, int co, out int can);\n        [DllImport(DLL, EntryPoint = \"StartDocPrinterW\", CharSet = CharSet.Unicode, SetLastError = true)] public static extern int StartDocPrinter(IntPtr h, int muc, [In] DOC_INFO_1 d);\n        [DllImport(DLL, SetLastError = true)] public static extern bool EndDocPrinter(IntPtr h);\n        [DllImport(DLL, SetLastError = true)] public static extern bool StartPagePrinter(IntPtr h);\n        [DllImport(DLL, SetLastError = true)] public static extern bool EndPagePrinter(IntPtr h);\n        [DllImport(DLL, SetLastError = true)] public static extern bool WritePrinter(IntPtr h, byte[] b, int n, out int ghi);\n        [DllImport(DLL, EntryPoint = \"GetJobW\", SetLastError = true)] public static extern bool GetJob(IntPtr h, int so, int muc, IntPtr o, int co, out int can);\n        [DllImport(DLL, EntryPoint = \"SetJobW\", SetLastError = true)] public static extern bool SetJob(IntPtr h, int so, int muc, IntPtr o, int lenh);\n        [DllImport(DLL, EntryPoint = \"EnumJobsW\", SetLastError = true)] public static extern bool EnumJobs(IntPtr h, int tu, int n, int muc, IntPtr o, int co, out int can, out int so);\n    }\n}\n'@\ntry {\n  $thu = Join-Path $env:LOCALAPPDATA 'SoQuayIn'\n  $exe = Join-Path $thu 'SoQuayIn.exe'\n  New-Item -ItemType Directory -Force $thu | Out-Null\n  Write-Host '1/3 Chuẩn bị phần mềm in...'\n  Get-Process SoQuayIn -ErrorAction SilentlyContinue | Stop-Process -Force\n  for ($i = 0; (Test-Path $exe) -and $i -lt 20; $i++) { try { Remove-Item $exe -Force } catch { Start-Sleep -Milliseconds 250 } }\n  Add-Type -TypeDefinition $nguon -Language CSharp -IgnoreWarnings -OutputAssembly $exe -OutputType WindowsApplication -ReferencedAssemblies System.Core, System.Drawing, System.Windows.Forms, System.Web.Extensions, System.Security\n  Write-Host '2/3 Kết nối với Sổ Quầy...'\n  $loi = (& $exe --ghep '__LINK__' '__MA__' | Out-String).Trim()\n  if ($LASTEXITCODE -ne 0) { throw $loi }\n  Write-Host '3/3 Khởi động...'\n  Start-Process $exe\n  Write-Host ''\n  Write-Host 'XONG. Bạn đóng cửa sổ này và quay lại trang Máy in để chọn máy in.' -ForegroundColor Green\n} catch {\n  Write-Host ''\n  Write-Host ('CHƯA CÀI ĐƯỢC: ' + $_.Exception.Message) -ForegroundColor Red\n  Write-Host 'Bạn chụp màn hình này lại để được hỗ trợ.'\n}\n";

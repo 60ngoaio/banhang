@@ -45,7 +45,7 @@ function veBangHd() {
 H.noHd = () => { HD.no = !HD.no; BANG.hd.tt.p = 1; veHoaDon(); };
 N.ctHd = v => { HD.ct = v; veBangHd(); };
 const timHd = id => HD.ds.find(o => o.id === id);
-H.inHd = d => inGiay(giayBill(timHd(d.id)));
+H.inHd = d => { const o = timHd(d.id); inGiay(giayBill(o), 'bill', 'bill ' + o.so); };
 H.xoaHd = async d => {
   const o = timHd(d.id);
   if (!await hoi(`Xóa hóa đơn ${o.so} ngày ${ngayVn(o.ngay)}?`, 'Xóa hóa đơn', `<p>${tien(o.thanhTien)}đ sẽ không còn tính vào báo cáo. Việc xóa được ghi lại trong sheet NhatKy.</p>`)) return;
@@ -264,7 +264,7 @@ VE.cauhinh = () => {
   const c = S.dm.cauHinh;
   $('main').innerHTML = `<h1 class="an1">Cấu hình chung</h1><div class="haicot"><div>${['nhom', 'donvi', 'khuvuc'].map(theDm).join('')}</div><div>${['tuychon', 'topping'].map(theDm).join('')}
       <section class="bang"><div class="ruotbang"><div class="hang" style="margin-bottom:14px"><h2>Tài khoản đăng nhập</h2><button class="nut vienx gon day" data-a="suaTk">${i('them')}Thêm</button></div><div id="dsTk"><div class="cho">Đang tải…</div></div></div></section></div></div>
-    <section class="bang" style="margin-top:16px"><div class="ruotbang"><h2>Thông tin quán và khổ in</h2><form id="fch" class="luoi2" style="margin-top:16px">${oNhap('Tên quán', 'tenQuan', c.tenQuan, 'maxlength="60"')}${oNhap('Điện thoại', 'dienThoai', c.dienThoai)}${oNhap('Địa chỉ', 'diaChi', c.diaChi)}${oNhap('Lời cuối hóa đơn', 'loiCam', c.loiCam)}${oNhap('Mật khẩu wifi', 'wifi', c.wifi, 'maxlength="60"')}${oChon('Khổ giấy in bill', 'khoGiay', [['80', '80 mm'], ['58', '58 mm']], c.khoGiay)}${oNhap('Tem dán ly: rộng (mm)', 'temRong', khoTem()[0], 'inputmode="numeric" maxlength="3"')}${oNhap('Tem dán ly: cao (mm)', 'temCao', khoTem()[1], 'inputmode="numeric" maxlength="3"')}<button type="button" class="nut ca" data-a="thuTem">${i('in')}In thử tem</button><button class="nut chinh ca">Lưu</button></form></div></section>
+    <section class="bang" style="margin-top:16px"><div class="ruotbang"><h2>Thông tin quán</h2><form id="fch" class="luoi2" style="margin-top:16px">${oNhap('Tên quán', 'tenQuan', c.tenQuan, 'maxlength="60"')}${oNhap('Điện thoại', 'dienThoai', c.dienThoai)}${oNhap('Địa chỉ', 'diaChi', c.diaChi)}${oNhap('Lời cuối hóa đơn', 'loiCam', c.loiCam)}${oNhap('Mật khẩu wifi', 'wifi', c.wifi, 'maxlength="60"')}<button class="nut chinh ca">Lưu</button></form></div></section>
     <section class="bang" style="margin-top:16px"><div class="ruotbang"><h2>Tài khoản nhận chuyển khoản</h2><form id="ftk" class="luoi2" style="margin-top:16px">${oChon('Ngân hàng', 'nganHang', [['', 'Chọn ngân hàng'], ...NGAN_HANG], c.nganHang)}${oNhap('Số tài khoản', 'soTk', c.soTk, 'maxlength="30" autocomplete="off"')}<div class="ca">${oNhap('Tên chủ tài khoản (không dấu)', 'tenTk', c.tenTk, 'maxlength="50" autocapitalize="characters" autocomplete="off"')}</div><div class="ca qrthu" id="qrThu"></div>${coTk(c) ? '<button type="button" class="nut xoa" data-a="boQr">Bỏ mã QR</button>' : ''}<button class="nut chinh${coTk(c) ? '' : ' ca'}">Lưu</button></form></div></section>`;
   Object.keys(DM).forEach(veBangDm);
   $$('#fch, #ftk').forEach(f => f.addEventListener('submit', () => luuCh()));
@@ -280,12 +280,6 @@ function veQrThu() {
   const f = docForm($('#ftk')), tk = { nganHang: f.nganHang, soTk: f.soTk.replace(/[\s.-]/g, ''), tenTk: chuNganHang(f.tenTk, 50) }, du = coTk(tk) && /^[0-9A-Za-z]{4,19}$/.test(tk.soTk);
   $('#qrThu').innerHTML = du ? `<div class="hinh">${hinhQr(noiDungQr(tk, 10000, 'IN THU'))}<div class="nho">${esc(tk.tenTk)}</div></div><p class="nhat">Mã thử 10.000đ: quét bằng app ngân hàng để kiểm tra đúng tên tài khoản (không cần chuyển).</p>` : '<p class="nhat">Nhập đủ 3 ô trên để bill có mã QR đúng số tiền của hóa đơn. Bỏ trống thì bill không in mã.</p>';
 }
-/** In thử bằng khổ đang gõ trong ô, chưa cần bấm Lưu. */
-H.thuTem = () => {
-  const f = docForm($('#fch')), kho = [Number(f.temRong), Number(f.temCao)];
-  if (!kho.every(x => x >= 15 && x <= 150)) return bao('Khổ tem dán ly phải từ 15 đến 150 mm.', 1);
-  inTem({ so: '001', ban: '1' }, { ten: 'Cà phê sữa', sl: 2, tc: 'Đá', tp: ['Kem muối'], gc: 'ít ngọt' }, kho);
-};
 let dsTk = [];
 const taiTk = () => taiTrang('taiKhoan', {}, veTk, '#dsTk', () => {});
 function veTk(r) { dsTk = r; const g = $('#dsTk'); if (g) g.innerHTML = `<table><thead><tr><th style="width:58px">STT</th><th>Tài khoản</th><th>Quyền</th><th style="width:60px"><span class="an1">Thao tác</span></th></tr></thead><tbody>${r.map((t, k) => `<tr><td>${k + 1}</td><td class="trai">${esc(t.ten)}<div class="nho nhat">${esc(t.tenDN)}</div></td><td>${t.vaiTro === 'quanly' ? 'Quản lý' : 'Nhân viên'}${t.khoa ? '<div class="nho" style="color:var(--do)">Đang khóa</div>' : ''}</td><td><button class="icn" data-a="suaTk" data-id="${esc(t.id)}" aria-label="Sửa tài khoản ${esc(t.ten)}" title="Sửa">${i('but')}</button></td></tr>`).join('')}</tbody></table>`; }

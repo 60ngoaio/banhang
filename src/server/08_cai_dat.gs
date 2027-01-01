@@ -12,7 +12,7 @@ function caiDat() {
     p.setProperty('DB_ID', ss.getId());
   }
   if (!p.getProperty('KHOA_KY')) p.setProperty('KHOA_KY', Utilities.getUuid() + Utilities.getUuid());
-  CacheService.getScriptCache().removeAll(['props', 'tk', 'bv', 'cv']);
+  CacheService.getScriptCache().removeAll(['props', 'tk', 'bv', 'cv', 'mayin', 'ganin']);
   BANG_ = {}; PROPS_ = null; SS_ = null;
   ss.setSpreadsheetTimeZone(MUI_GIO);
   Object.keys(LUOC_DO_).forEach(function (ten) { if (!ss.getSheetByName(ten)) taoSheet_(ss, ten); });

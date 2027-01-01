@@ -1,0 +1,28 @@
+name: Thử phần mềm in trên Windows
+
+# Cài phần mềm in bằng đúng file .cmd mà quán tải về, trên máy Windows thật, rồi in ra máy in ghi vào file.
+on:
+  push:
+    paths: ['may-in/**', 'src/server/09_may_in.gs', 'dev/thu-phan-mem-in.js', 'dev/may-chu.js', '.github/workflows/thu-phan-mem-in.yml']
+  workflow_dispatch:
+    inputs:
+      xem_pdf:
+        description: In file tem.pdf ra nhật ký để xem tận mắt
+
+permissions:
+  contents: read
+
+jobs:
+  thu:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: node dev/thu-phan-mem-in.js
+        env:
+          XEM_PDF: ${{ inputs.xem_pdf }}

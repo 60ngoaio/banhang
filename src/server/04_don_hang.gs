@@ -130,7 +130,7 @@ function phieuBep_(mon) {
   var ra = [];
   mon.forEach(function (m) {
     var lech = m.sl - m.bep;
-    if (lech && !m.len) ra.push({ ten: m.ten, dvt: m.dvt, tc: m.tc, tp: m.tp, gc: m.gc, sl: lech });
+    if (lech && !m.len) ra.push({ sp: m.sp, ten: m.ten, dvt: m.dvt, tc: m.tc, tp: m.tp, gc: m.gc, sl: lech });
     m.bep = m.sl;
   });
   return ra;

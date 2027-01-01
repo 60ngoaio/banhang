@@ -38,6 +38,13 @@ const GOI_Y = [
   [/permission|403|not found|404/i, 'Tài khoản đã đăng nhập không mở được dự án này. Kiểm tra SCRIPT_ID và tài khoản dùng khi chạy clasp login.']
 ];
 
+/** App cần biết link của chính nó để tạo file cài phần mềm in. Chỉ ghi vào bản đẩy lên Apps Script, không ghi vào kho mã. */
+function ganLink(ma, id) {
+  const moi = ma.replace("var LINK_APP_ = '';", `var LINK_APP_ = 'https://script.google.com/macros/s/${id}/exec';`);
+  if (moi === ma || !/^[\w-]+$/.test(id)) loi('Không gắn được link app vào Code.gs.');
+  return moi;
+}
+
 function main() {
   const che = s => { if (s && process.env.GITHUB_ACTIONS) console.log('::add-mask::' + s); };
   const t = docDangNhap(process.env.CLASPRC_JSON);
@@ -65,8 +72,9 @@ function main() {
     for (const f of fs.readdirSync(path.join(cu, 'app'), { recursive: true })) { const p = path.join(cu, 'app', f); if (fs.statSync(p).isFile()) tep[f] = fs.readFileSync(p, 'utf8'); }
     if (!duocGhiDe(tep)) loi('Dự án Apps Script này đang chứa code khác, không phải Sổ Quầy. Đã dừng, chưa ghi đè gì. Kiểm tra lại SCRIPT_ID.');
     const ra = build();
-    for (const k in ra) fs.writeFileSync(path.join(ban, 'app', k), ra[k]);
     const ids = chonTrienKhai(clasp(ban, 'list-deployments'), process.env.DEPLOYMENT_ID); ids.forEach(che);
+    if (ids.length) ra['Code.gs'] = ganLink(ra['Code.gs'], ids[0]);
+    for (const k in ra) fs.writeFileSync(path.join(ban, 'app', k), ra[k]);
     clasp(ban, 'push', '--force');
     const moTa = 'GitHub ' + (process.env.GITHUB_SHA || 'chạy tay').slice(0, 7);
     // Link đầu tạo phiên bản mới, các link sau dùng lại đúng phiên bản đó để không tốn thêm phiên bản.
@@ -84,7 +92,7 @@ function main() {
     if (kq.versionNumber >= 180) console.log(`::warning::Đã tới phiên bản ${kq.versionNumber}. Apps Script chỉ giữ 200 phiên bản mỗi dự án, nên xóa bớt bản cũ ở Lịch sử dự án.`);
   } finally { fs.rmSync(tam, { recursive: true, force: true }); }
 }
-module.exports = { maDuAn, docDangNhap, duocGhiDe, chonTrienKhai };
+module.exports = { maDuAn, docDangNhap, duocGhiDe, chonTrienKhai, ganLink };
 if (require.main === module) try { main(); } catch (e) {
   console.error(process.env.GITHUB_ACTIONS ? '::error::' + e.message.replace(/%/g, '%25').replace(/\r?\n/g, '%0A') : e.message);
   process.exit(1);

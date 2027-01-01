@@ -1,5 +1,5 @@
 const test = require('node:test'), assert = require('node:assert');
-const { maDuAn, docDangNhap, duocGhiDe, chonTrienKhai } = require('./trien-khai.js'), build = require('./build.js');
+const { maDuAn, docDangNhap, duocGhiDe, chonTrienKhai, ganLink } = require('./trien-khai.js'), build = require('./build.js');
 const MA = '1AbCdEfGhIjKlMnOpQrStUvWxYz_0123456789-abcdefghij';
 
 test('nhận mã dự án hoặc nguyên đường link', () => {
@@ -29,4 +29,9 @@ test('cập nhật mọi bản triển khai, hoặc đúng bản được chỉ 
   assert.deepEqual(chonTrienKhai([head, a, b]), ['a', 'b']);
   assert.deepEqual(chonTrienKhai([head, a, b], ' b '), ['b']);
   assert.throws(() => chonTrienKhai([head, a], 'x'), /DEPLOYMENT_ID/);
+});
+test('gắn link app vào bản đẩy lên, để app tạo được file cài phần mềm in', () => {
+  assert.ok(ganLink(build()['Code.gs'], 'AKfycb_x-1').includes("var LINK_APP_ = 'https://script.google.com/macros/s/AKfycb_x-1/exec';"));
+  assert.throws(() => ganLink('khác', 'AKfycb'), /link app/);
+  assert.throws(() => ganLink(build()['Code.gs'], "a'b"), /link app/);
 });

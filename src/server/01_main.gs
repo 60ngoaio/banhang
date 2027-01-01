@@ -3,15 +3,19 @@
  * dữ liệu nằm trong một Google Sheet.
  *
  * QUAN TRỌNG: mọi hàm toàn cục KHÔNG kết thúc bằng "_" đều gọi được từ trình duyệt
- * qua google.script.run, kể cả người chưa đăng nhập. Chỉ để công khai đúng 4 hàm:
- * doGet, api, caiDat, datLaiMatKhau. Hàm mới phải có "_" ở cuối tên.
+ * qua google.script.run, kể cả người chưa đăng nhập. Chỉ để công khai đúng 5 hàm:
+ * doGet, doPost, api, caiDat, datLaiMatKhau. Hàm mới phải có "_" ở cuối tên.
  */
 var TEN_APP = 'Sổ Quầy';
 var MUI_GIO = 'Asia/Ho_Chi_Minh';
 // Đổi thành true nếu muốn nhúng app vào trang khác bằng iframe (ví dụ tên miền riêng).
 var CHO_NHUNG_IFRAME = false;
 
-function doGet() {
+function doGet(e) {
+  if (e && e.parameter && e.parameter.caidat) {
+    PROPS_ = null;
+    return ContentService.createTextOutput(boCai_(String(e.parameter.caidat))).setMimeType(ContentService.MimeType.TEXT);
+  }
   var ra = HtmlService.createHtmlOutputFromFile('Index')
     .setTitle(TEN_APP)
     .addMetaTag('viewport', 'width=device-width, initial-scale=1, viewport-fit=cover');
@@ -68,6 +72,12 @@ var API_ = {
   xoaDanhMuc:    { quanLy: 1, ghi: 1, chay: function (a) { return xoaDanhMuc_(a); } },
   luuCauHinh:    { quanLy: 1, ghi: 1, chay: function (a) { return luuCauHinh_(a); } },
 
+  guiIn:         { chay: function (a) { return guiIn_(a); } },
+  xemIn:         { chay: function (a) { return xemIn_(a); } },
+  mayIn:         { quanLy: 1, chay: function () { return mayIn_(); } },
+  taoBoCai:      { quanLy: 1, chay: function () { return taoBoCai_(); } },
+  goMay:         { quanLy: 1, ghi: 1, chay: function (a) { return goMay_(a); } },
+
   bangLuong:     { quanLy: 1, chay: function (a) { return bangLuong_(a); } },
   luuNhanVien:   { quanLy: 1, ghi: 1, chay: function (a) { return luuNhanVien_(a); } },
   luuGioCong:    { quanLy: 1, ghi: 1, chay: function (a) { return luuGioCong_(a); } },
@@ -87,12 +97,13 @@ function loi_(thongBao, code) {
   e.code = code || '';
   return e;
 }
-function coKhoa_(viec) {
+/** nhe: việc không đụng tới Sheet nên không phải đợi Sheet ghi xong. */
+function coKhoa_(viec, nhe) {
   var khoa = LockService.getScriptLock();
   if (!khoa.tryLock(20000)) throw loi_('Nhiều máy đang lưu cùng lúc, bạn thử lại sau vài giây.');
   try {
     var kq = viec();
-    SpreadsheetApp.flush(); // ghi xong hẳn rồi mới nhả khóa
+    if (!nhe) SpreadsheetApp.flush(); // ghi xong hẳn rồi mới nhả khóa
     return kq;
   } finally {
     khoa.releaseLock();

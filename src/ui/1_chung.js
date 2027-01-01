@@ -17,6 +17,7 @@ const HINH = {
   nguoi: 'M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M4 21c0-4 3.5-7 8-7s8 3 8 7', ly: 'M6 7h12l-1.5 14h-9zM5 7h14M13 7l2-5', luoi: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
   chinh: 'M4 7h10M18 7h2M4 17h2M10 17h10M14 7a2 2 0 1 0 4 0 2 2 0 0 0-4 0M6 17a2 2 0 1 0 4 0 2 2 0 0 0-4 0', ve: 'M14 4h5v16h-5M10 8l-4 4 4 4M6 12h9', doi: 'M4 9h14l-4-4M20 15H6l4 4', gop: 'M5 4v4c0 4 7 4 7 8v4M19 4v4c0 4-7 4-7 8',
   in: 'M7 9V3h10v6M7 17H4V9h16v8h-3M7 14h10v7H7z', tienhinh: 'M3 6h18v12H3zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6', x: 'M6 6l12 12M18 6L6 18', lui: 'M14 5l-7 7 7 7', them: 'M12 5v14M5 12h14', but: 'M4 20l1-5L16 4l4 4L9 19z', rac: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13',
+  taive: 'M12 4v11M7 10l5 5 5-5M5 20h14', khoa: 'M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3M12 14.500v2', nhan: 'M4 5h8l8 8-7 7-9-9zM8.500 9.500h.01', lua: 'M12 3c1 4 5 5.500 5 10.500a5 5 0 0 1-10 0c0-2 1-3.500 2-4.500.5 1.500 1 2 1.500 2 1-2 1.500-4 1.500-8',
   xong: 'M5 12.500l4.500 4.500L19 7.500', sang: 'M4 12h13M13 7l5 5-5 5M21 4v16', anh: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4', chuong: 'M6 17h12l-1.5-3V10a4.5 4.5 0 0 0-9 0v4zM10 20h4', loc: 'M4 5h16l-6 8v6l-4-2v-4z', lich: 'M5 5h14v15H5zM5 10h14M9 3v4M15 3v4M9 15l2 2 4-4', thung: 'M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8', moi: 'M5 12a7 7 0 1 0 2-5M7 3v4h4', gach: 'M4 7h16M4 12h16M4 17h16', luu: 'M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6', dongho: 'M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16M12 8v4l3 2', tim: 'M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13M20 20l-5-5'
 };
 const LOGO = '__HINH:logo.png__', LOGO_IN = '__HINH:logo-in.png__', LOGO_BILL = '__HINH:logo-bill.png__';
@@ -175,7 +176,7 @@ const laQl = () => S.toi.vaiTro === 'quanly';
 const dsDm = loai => S.dm.danhMuc.filter(d => d.loai === loai).map(d => d.ten);
 
 // ---------- khung app ----------
-const MENU = [['ban', 'Trang chủ'], ['Quản lý nhân viên', [['nhanvien', 'Danh sách nhân viên']]], ['Dữ liệu nguồn', [['sanpham', 'Sản phẩm'], ['dsban', 'Danh sách bàn'], ['cauhinh', 'Cấu hình chung']]], ['Báo cáo', [['baocao', 'Báo cáo chung'], ['hoadon', 'Danh sách hóa đơn chi tiết']]]];
+const MENU = [['ban', 'Trang chủ'], ['Quản lý nhân viên', [['nhanvien', 'Danh sách nhân viên']]], ['Dữ liệu nguồn', [['sanpham', 'Sản phẩm'], ['dsban', 'Danh sách bàn'], ['cauhinh', 'Cấu hình chung'], ['mayin', 'Máy in']]], ['Báo cáo', [['baocao', 'Báo cáo chung'], ['hoadon', 'Danh sách hóa đơn chi tiết']]]];
 const VE = {};
 function veKhung() {
   const nut = ([k, t]) => `<button data-a="trang" data-k="${k}"${k === S.trang ? ' aria-current="page"' : ''}>${t}</button>`;
@@ -184,7 +185,7 @@ function veKhung() {
     <button class="avt" data-a="toi" aria-label="Tài khoản: ${esc(S.toi.ten)}" title="${esc(S.toi.ten)}">${esc([...S.toi.ten.trim().split(/\s+/).at(-1)][0] || '?')}</button>${laQl() ? `<button class="bagac" data-a="bagac" aria-label="Mở menu">${i('gach')}</button>` : ''}</header><main></main>`;
   VE[S.trang]();
 }
-H.trang = d => { S.trang = d.k; veKhung(); scrollTo(0, 0); };
+H.trang = d => { S.trang = d.k; veKhung(); scrollTo(0, 0); if (d.k === 'mayin') taiMi(1); };
 const dongMenu = () => $$('.nhom.mo').forEach(g => { g.classList.remove('mo'); $('[aria-expanded]', g)?.setAttribute('aria-expanded', 'false'); });
 H.menu = (d, b) => { const g = b.parentElement, mo = g.classList.contains('mo'); dongMenu(); if (!mo) { g.classList.add('mo'); b.setAttribute('aria-expanded', 'true'); } };
 document.addEventListener('click', e => { if (!e.target.closest('[data-a=menu]')) dongMenu(); });

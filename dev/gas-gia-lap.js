@@ -1,7 +1,7 @@
 // Giả lập các dịch vụ Apps Script mà app dùng, để chạy dist/Code.gs bằng Node khi phát triển và kiểm thử.
 const vm = require('vm'), crypto = require('crypto');
 
-function taoMoiTruong(maNguon, { email = 'chu@example.com' } = {}) {
+function taoMoiTruong(maNguon, { email = 'chu@example.com', link = 'http://localhost/exec' } = {}) {
   const dem = { doc: 0, ghi: 0 }, nhatKy = [], files = {};
   // Ô dạng "@" giữ nguyên chữ; ô khác tự đổi kiểu như Google Sheet thật.
   const vao = (v, dinhDang) => {
@@ -44,24 +44,28 @@ function taoMoiTruong(maNguon, { email = 'chu@example.com' } = {}) {
     getId() { return this.id; } getUrl() { return 'https://docs.google.com/spreadsheets/d/' + this.id; }
     getSheetByName(t) { return this.ds[t] || null; } insertSheet(t) { return this.ds[t] = new Sheet(t); } setSpreadsheetTimeZone() {}
   }
+  const gio = { lech: 0, khiNgu: null }; // lech: tua đồng hồ tới trước, khiNgu: việc xảy ra trong lúc máy chủ ngủ chờ
   const nho = {}, props = {}, phien = { active: email, effective: email };
   const bytes = b => [...b].map(x => x > 127 ? x - 256 : x);
   const ctx = {
     console: { log: s => nhatKy.push(String(s)), error: s => nhatKy.push('LỖI ' + s) },
     SpreadsheetApp: { getActiveSpreadsheet: () => null, create: () => { const s = new SS('ss' + Object.keys(files).length); return files[s.id] = s; }, openById: id => { if (!files[id]) throw new Error('Không mở được file'); return files[id]; }, flush() {} },
-    CacheService: { getScriptCache: () => ({ get: k => nho[k] && nho[k].h > Date.now() ? nho[k].v : null, put: (k, v, s = 600) => { if (String(v).length > 102400) throw new Error('Argument too large: value'); nho[k] = { v: String(v), h: Date.now() + s * 1000 }; }, remove: k => { delete nho[k]; }, removeAll: a => a.forEach(k => delete nho[k]) }) },
+    CacheService: { getScriptCache: () => ({ get: k => nho[k] && nho[k].h > Date.now() + gio.lech ? nho[k].v : null, put: (k, v, s = 600) => { if (String(v).length > 102400) throw new Error('Argument too large: value'); nho[k] = { v: String(v), h: Date.now() + gio.lech + s * 1000 }; }, remove: k => { delete nho[k]; }, removeAll: a => a.forEach(k => delete nho[k]) }) },
     PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] ?? null, setProperty: (k, v) => { props[k] = String(v); } }) },
     LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock() {} }) },
     Session: { getActiveUser: () => ({ getEmail: () => phien.active }), getEffectiveUser: () => ({ getEmail: () => phien.effective }) },
     Utilities: {
-      Charset: { UTF_8: 'utf8' }, getUuid: () => crypto.randomUUID(),
+      Charset: { UTF_8: 'utf8' }, sleep: ms => { gio.lech += ms; if (gio.khiNgu) gio.khiNgu(ms); }, getUuid: () => crypto.randomUUID(),
       computeHmacSha256Signature: (v, k) => bytes(crypto.createHmac('sha256', k).update(v, 'utf8').digest()),
       formatDate: (d, tz, f) => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }).formatToParts(d).map(x => [x.type, x.value])); return f.replace('yyyy', p.year).replace('MM', p.month).replace('dd', p.day).replace('HH', p.hour).replace('mm', p.minute).replace('ss', p.second); }
     },
+    ContentService: { MimeType: { JSON: 'application/json', TEXT: 'text/plain' }, createTextOutput: s => ({ chu: s, setMimeType(k) { this.kieu = k; return this; } }) },
+    ScriptApp: { getService: () => ({ getUrl: () => link }) },
     HtmlService: {}
   };
   vm.createContext(ctx);
   vm.runInContext(maNguon, ctx, { filename: 'Code.gs' });
-  return { ctx, dem, nhatKy, files, props, nho, phien, goi: (fn, args, token) => JSON.parse(ctx.api(JSON.stringify({ fn, args, token }))) };
+  ctx.luc_ = () => Date.now() + gio.lech;
+  return { gio, ctx, dem, nhatKy, files, props, nho, phien, goi: (fn, args, token) => JSON.parse(ctx.api(JSON.stringify({ fn, args, token }))) };
 }
 module.exports = taoMoiTruong;

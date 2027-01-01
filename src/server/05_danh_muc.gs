@@ -1,5 +1,6 @@
 /** Khởi động app, thực đơn, bàn, danh mục và cấu hình quán. */
-var CAU_HINH_ = { tenQuan: 60, diaChi: 120, dienThoai: 30, loiCam: 120, wifi: 60, khoGiay: 2, temRong: 3, temCao: 3, nganHang: 6, soTk: 19, tenTk: 50 };
+var CAU_HINH_ = { tenQuan: 60, diaChi: 120, dienThoai: 30, loiCam: 120, wifi: 60, khoGiay: 2, temRong: 3, temCao: 3, nganHang: 6, soTk: 19, tenTk: 50,
+  inBill: 240, inBep: 240, inTem: 240, kieuBill: 6, kieuBep: 6, kieuTem: 6, nhomTem: 2000, temTuDong: 1 };
 
 function sach_(o) { var r = Object.assign({}, o); delete r._r; return r; }
 function cauHinh_() {
@@ -140,6 +141,10 @@ function doiTenDm_(loai, cu, moi) {
     x[cot] = ds.join(', ');
     sua_(bang, x);
   });
+  if (loai === 'nhom') {
+    var tem = tachDs_(cauHinh_().nhomTem), vt = tem.indexOf(cu);
+    if (vt >= 0) { if (moi) tem[vt] = moi; else tem.splice(vt, 1); luuCauHinh_({ nhomTem: tem.join(', ') }); }
+  }
   if (loai === 'khuvuc') {
     doc_('DonMo').forEach(function (o) { if (o.khuVuc === cu) { o.khuVuc = moi; luu_(o); } });
     danhDau_('bv');
@@ -171,11 +176,13 @@ function luuCauHinh_(a) {
     a[k] = n;
   });
   if (a.soTk !== undefined) taiKhoanNhan_(a);
+  kiemCauHinhIn_(a);
   Object.keys(CAU_HINH_).forEach(function (k) {
     if (a[k] === undefined) return;
     var v = chu_(a[k], CAU_HINH_[k]), x = doc_('CauHinh').filter(function (c) { return c.khoa === k; })[0];
     if (k === 'khoGiay') v = v === '58' ? '58' : '80';
     if (x) { x.giaTri = v; sua_('CauHinh', x); } else them_('CauHinh', { khoa: k, giaTri: v });
   });
+  CacheService.getScriptCache().remove('ganin');
   return xongDm_();
 }

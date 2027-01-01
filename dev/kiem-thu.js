@@ -19,10 +19,10 @@ function moi() {
   return { m, ql, nv, ok, loi, kd, ban, sp, mo, don, mk, thu, goiThu };
 }
 
-test('chỉ 4 hàm công khai gọi được từ trình duyệt', () => {
+test('chỉ 5 hàm công khai gọi được từ trình duyệt', () => {
   const { m } = moi();
   const ham = [...ma.matchAll(/^function\s+([A-Za-z0-9_]+)/gm)].map(x => x[1]).filter(x => !x.endsWith('_'));
-  assert.deepEqual(ham.sort(), ['api', 'caiDat', 'datLaiMatKhau', 'doGet']);
+  assert.deepEqual(ham.sort(), ['api', 'caiDat', 'datLaiMatKhau', 'doGet', 'doPost']);
   m.phien.active = '';
   assert.throws(() => m.ctx.caiDat(), /chủ app/);
   assert.throws(() => m.ctx.datLaiMatKhau(), /chủ app/);
@@ -301,4 +301,85 @@ test('chạy lại caiDat không mất dữ liệu, datLaiMatKhau đổi đượ
   assert.ok(!t.m.goi('dangNhap', { tenDN: 'admin', matKhau: t.mk }).ok);
   const mk = t.m.nhatKy.at(-1).match(/mới: (\S+)/)[1];
   assert.ok(t.m.goi('dangNhap', { tenDN: 'admin', matKhau: mk }).ok);
+});
+
+// ---------- in thẳng ra máy in ----------
+const PNG1 = 'iVBORw0KGgo' + 'A'.repeat(40);
+function coMayIn(ten = 'QUAY-1') {
+  const x = moi(), may = yc => JSON.parse(x.m.ctx.doPost({ postData: { contents: JSON.stringify(yc) } }).chu);
+  const ma = () => x.ok('taoBoCai').than.match(/caidat=(\w+)/)[1];
+  const r = may({ viec: 'ghep', ma: ma(), ten, ban: '1.0.0' }); assert.ok(r.ok, r.loi);
+  const k = { id: r.id, khoa: r.khoa }, hoi = (them = {}) => may({ viec: 'cho', ...k, ban: '1.0.0', in: [{ t: 'XP-80C', l: '', ao: false }], ...them });
+  hoi();
+  x.ok('luuCauHinh', { inBill: k.id + ':XP-80C', inTem: k.id + ':Tem' });
+  return { ...x, may, ma, k, hoi, gui: (them = {}, t = x.nv) => x.ok('guiIn', { loai: 'bill', ten: 'bill 001', rong: 80, cao: 190, trang: [[PNG1]], ...them }, t) };
+}
+
+test('bộ cài phần mềm in: mã dùng một lần, hết hạn sau 60 phút, chỉ quản lý lấy được', () => {
+  const { m, nv, ok, loi, may, ma } = coMayIn(), tai = k => m.ctx.doGet({ parameter: { caidat: k } }).chu;
+  loi('taoBoCai', {}, nv); loi('mayIn', {}, nv); loi('goMay', { id: 'x' }, nv);
+  const a = ma(), bo = tai(a);
+  assert.ok(bo.includes(`--ghep 'http://localhost/exec' '${a}'`) && bo.includes('namespace SoQuayIn') && !bo.includes('__NGUON__'));
+  assert.match(bo, /@'\n\/\/ Phần mềm in[\s\S]+\n'@\n/);
+  assert.ok(may({ viec: 'ghep', ma: a, ten: 'B' }).ok);
+  assert.match(may({ viec: 'ghep', ma: a, ten: 'C' }).loi, /đã dùng rồi/);
+  assert.match(tai(a), /^Write-Host/); assert.match(tai("x'; rm"), /^Write-Host/);
+  const b = ma(); m.gio.lech += 61 * 60000;
+  assert.equal(may({ viec: 'ghep', ma: b, ten: 'C' }).ok, false);
+  assert.equal(may({ viec: 'ghep', ten: 'C' }).ok, false);
+  assert.deepEqual(ok('mayIn').may.map(x => [x.ten, x.song]), [['QUAY-1', false], ['B', false]]);
+});
+
+test('gửi lệnh in: máy tính nhận đúng nội dung một lần, báo kết quả về', () => {
+  const { m, ok, may, k, hoi, gui } = coMayIn();
+  assert.deepEqual(ok('mayIn').may[0].in, [{ t: 'XP-80C', l: '', ao: 0 }]);
+  const dai = 'iVBOR' + 'B'.repeat(250000), g = gui({ trang: [[PNG1, dai], [PNG1]] }), r = hoi();
+  assert.equal(r.viec.length, 1);
+  assert.deepEqual([r.viec[0].id, r.viec[0].in, r.viec[0].loai, r.viec[0].rong, r.viec[0].cao], [g.id, 'XP-80C', 'bill', 80, 190]);
+  assert.deepEqual(r.viec[0].trang, [[PNG1, dai], [PNG1]]);
+  assert.deepEqual(hoi().viec, []); // không giao lại lần hai
+  may({ viec: 'kq', ...k, ma: g.id, loi: '' });
+  assert.deepEqual(ok('xemIn', g), { xong: true });
+  const h = gui(); hoi(); may({ viec: 'kq', ...k, ma: h.id, loi: 'Máy in XP-80C: hết giấy.' });
+  assert.deepEqual(ok('xemIn', h), { loi: 'Máy in XP-80C: hết giấy.' });
+  // việc tới trong lúc máy tính đang chờ thì được giao ngay trong lượt hỏi đó
+  let moiGui; m.gio.khiNgu = () => { m.gio.khiNgu = null; moiGui = gui(); };
+  assert.deepEqual(hoi().viec.map(v => v.id), [moiGui.id]);
+});
+
+test('máy tính tắt: báo ngay, lệnh đã báo hỏng không bao giờ tự in về sau', () => {
+  const { m, ok, loi, hoi, gui, may, k } = coMayIn();
+  const g = gui(); // vừa gửi xong thì máy tính mất điện
+  assert.match(ok('xemIn', g).loi, /không trả lời/);
+  assert.deepEqual(hoi().viec, []);
+  const h = gui(); hoi(); // nhận rồi nhưng im luôn
+  let r; do r = ok('xemIn', h); while (r.cho); assert.match(r.loi, /chưa báo lại/);
+  const c = gui(); m.gio.lech += 61000; assert.deepEqual(hoi().viec, []); assert.ok(ok('xemIn', c).loi);
+  m.gio.lech += 60000;
+  assert.match(loi('guiIn', { loai: 'bill', ten: 'x', rong: 80, cao: 100, trang: [[PNG1]] }).error, /QUAY-1 đang tắt/);
+  assert.equal(ok('mayIn').may[0].song, false);
+  assert.equal(may({ viec: 'cho', id: k.id, khoa: 'sai' }).go, true);
+  for (const viec of ['constructor', '', undefined]) assert.equal(may({ viec }).ok, false);
+});
+
+test('gửi in sai nội dung hoặc chưa chọn máy in thì bị từ chối', () => {
+  const { loi } = coMayIn(), dung = { loai: 'bill', ten: 'x', rong: 80, cao: 100, trang: [[PNG1]] };
+  for (const sai of [{ loai: 'constructor' }, { trang: [] }, { trang: [[]] }, { trang: ['a'] }, { trang: [['<svg>']] }, { cao: 0 }, { rong: 'x' }, { trang: [['iVBOR' + 'A'.repeat(2e6)]] }]) loi('guiIn', { ...dung, ...sai });
+  assert.match(loi('guiIn', { ...dung, loai: 'bep' }).error, /Chưa chọn máy in/);
+});
+
+test('cấu hình máy in: kiểm tra giá trị, nhóm in tem đổi tên theo, gỡ máy thì quay về in trình duyệt', () => {
+  const { m, ql, ok, loi, hoi, may, k, ma, kd } = coMayIn();
+  loi('luuCauHinh', { inBill: 'khongco:XP-80C' }); loi('luuCauHinh', { kieuBill: 'bay' });
+  let c = ok('luuCauHinh', { nhomTem: 'Cà phê, Trà, Không có', temTuDong: true, kieuBill: 'driver' }).cauHinh;
+  assert.deepEqual([c.nhomTem, c.temTuDong, c.kieuBill], ['Cà phê, Trà', '1', 'driver']);
+  const nhom = t => kd.dm.danhMuc.find(x => x.loai === 'nhom' && x.ten === t).id;
+  assert.equal(ok('luuDanhMuc', { loai: 'nhom', id: nhom('Trà'), ten: 'Trà lạnh' }).cauHinh.nhomTem, 'Cà phê, Trà lạnh');
+  assert.equal(ok('xoaDanhMuc', { id: nhom('Cà phê') }).cauHinh.nhomTem, 'Trà lạnh');
+  // cài lại trên cùng máy tính: giữ nguyên máy in đã chọn, khóa cũ hết dùng được
+  const r = may({ viec: 'ghep', ma: ma(), ten: 'QUAY-1', cu: k }); assert.equal(r.id, k.id); assert.equal(hoi().go, true);
+  const k2 = { id: r.id, khoa: r.khoa }; assert.ok(may({ viec: 'cho', ...k2 }).ok); assert.equal(ok('mayIn').may.length, 1);
+  c = ok('goMay', { id: k.id }).cauHinh; assert.deepEqual([c.inBill, c.inTem], ['', '']);
+  assert.equal(may({ viec: 'cho', ...k2 }).go, true); assert.deepEqual(ok('mayIn').may, []);
+  assert.ok(!JSON.stringify([m.props, ok('khoiDong', {}, ql).dm.cauHinh]).includes(r.khoa)); // khóa chỉ nằm trên máy tính đó
 });
