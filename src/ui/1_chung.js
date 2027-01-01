@@ -15,9 +15,10 @@ const HINH = {
   nguoi: 'M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M4 21c0-4 3.5-7 8-7s8 3 8 7', ly: 'M6 7h12l-1.5 14h-9zM5 7h14M13 7l2-5', luoi: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
   chinh: 'M4 7h10M18 7h2M4 17h2M10 17h10M14 7a2 2 0 1 0 4 0 2 2 0 0 0-4 0M6 17a2 2 0 1 0 4 0 2 2 0 0 0-4 0', ve: 'M14 4h5v16h-5M10 8l-4 4 4 4M6 12h9', doi: 'M4 9h14l-4-4M20 15H6l4 4', gop: 'M5 4v4c0 4 7 4 7 8v4M19 4v4c0 4-7 4-7 8',
   in: 'M7 9V3h10v6M7 17H4V9h16v8h-3M7 14h10v7H7z', tienhinh: 'M3 6h18v12H3zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6', x: 'M6 6l12 12M18 6L6 18', lui: 'M14 5l-7 7 7 7', them: 'M12 5v14M5 12h14', but: 'M4 20l1-5L16 4l4 4L9 19z', rac: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13',
-  sang: 'M4 12h13M13 7l5 5-5 5M21 4v16', anh: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4', chuong: 'M6 17h12l-1.5-3V10a4.5 4.5 0 0 0-9 0v4zM10 20h4', tim: 'M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13M20 20l-5-5'
+  sang: 'M4 12h13M13 7l5 5-5 5M21 4v16', anh: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4', chuong: 'M6 17h12l-1.5-3V10a4.5 4.5 0 0 0-9 0v4zM10 20h4', loc: 'M4 5h16l-6 8v6l-4-2v-4z', lich: 'M5 5h14v15H5zM5 10h14M9 3v4M15 3v4M9 15l2 2 4-4', thung: 'M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8', moi: 'M5 12a7 7 0 1 0 2-5M7 3v4h4', gach: 'M4 7h16M4 12h16M4 17h16', luu: 'M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6', dongho: 'M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16M12 8v4l3 2', tim: 'M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13M20 20l-5-5'
 };
 const LOGO = '__HINH:logo.png__', LOGO_IN = '__HINH:logo-in.png__';
+document.documentElement.style.setProperty('--chulogo', `url(${LOGO_IN})`);
 const i = t => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${HINH[t]}"/></svg>`;
 /** Hình ly nước vẽ sẵn cho món chưa có ảnh, màu suy ra từ tên món. */
 function lyNuoc(ten) {
@@ -25,6 +26,8 @@ function lyNuoc(ten) {
   const [a, b] = [['#7a4a2b', '#5c341c'], ['#d98a3a', '#b96d22'], ['#8fb04f', '#6f9136'], ['#d8617a', '#b9455f'], ['#e7b83c', '#c89720'], ['#6b5a8c', '#524371']][h % 6];
   return `<svg viewBox="0 0 80 90" aria-hidden="true"><path d="M50 4l6 2-9 30h-6z" fill="#ffcb32"/><path d="M16 22h48l-6 60q-1 4-5 4H27q-4 0-5-4z" fill="#fff"/><path d="M18.500 36h43l-4.600 45q-.5 2-3 2H27q-2.500 0-3-2z" fill="${a}"/><path d="M46 36h15.500l-4.600 45q-.5 2-3 2H42z" fill="${b}"/><path d="M26 42h12v12H26zM42 48h11v11H42z" fill="#fff" opacity=".4"/><path d="M14 18h52v6H14z" fill="#0b3147"/></svg>`;
 }
+
+const anhTron = (id, ten) => `<span class="anhtron">${S.anh[id] ? `<img src="${esc(S.anh[id])}" alt="">` : lyNuoc(ten)}</span>`;
 
 // ---------- gọi máy chủ ----------
 const S = { token: nho.lay('sq_token') || '', toi: null, dm: null, don: [], bv: '', cv: '', homNay: '', anh: {}, trang: 'ban', kv: '', xem: 'xemban', daThay: null };
@@ -55,9 +58,9 @@ function bao(s, hong) {
 }
 
 // ---------- hộp thoại ----------
-function hop(tieuDe, ruot, nut = '', { rong, luu } = {}) {
-  const d = document.createElement('dialog'); if (rong) d.className = 'rong';
-  d.innerHTML = `<form novalidate><header><h2>${esc(tieuDe)}</h2><button type="button" class="vuong" data-dong aria-label="Đóng">${i('x')}</button></header><div class="ruot">${ruot}</div>${nut ? `<footer>${nut}</footer>` : ''}</form>`;
+function hop(tieuDe, ruot, nut = '', { lop = '', luu } = {}) {
+  const d = document.createElement('dialog'), giua = lop === 'giua'; d.className = lop;
+  d.innerHTML = `<form novalidate>${giua ? '' : `<header class="dauhop"><h2>${esc(tieuDe)}</h2><button type="button" class="dong1" data-dong aria-label="Đóng">${i('x')}</button></header>`}<div class="ruot">${giua ? `<div class="vong" aria-hidden="true">${nut.includes('data-co') ? '?' : 'i'}</div><h2>${esc(tieuDe)}</h2>` : ''}${ruot}</div>${nut ? `<footer>${nut}</footer>` : ''}</form>`;
   document.body.append(d);
   d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-dong]')) d.close(); });
   d.addEventListener('close', () => { document.body.append($('#bao')); d.remove(); });
@@ -65,9 +68,9 @@ function hop(tieuDe, ruot, nut = '', { rong, luu } = {}) {
   d.showModal();
   return d;
 }
-const hoi = (cau, dongY = 'Đồng ý', phu = '') => new Promise(r => {
+const hoi = (cau, dongY = 'Có', phu = '') => new Promise(r => {
   let kq = false;
-  const d = hop(cau, phu || '<p class="nhat">Bạn chắc chứ?</p>', `<button type="button" class="nut" data-dong>Không</button><button type="button" class="nut chinh" data-co>${esc(dongY)}</button>`);
+  const d = hop(cau, phu, `<button type="button" class="nut chinh" data-co>${esc(dongY)}</button><button type="button" class="nut do" data-dong>Không</button>`, { lop: 'giua' });
   $('[data-co]', d).onclick = () => { kq = true; d.close(); };
   d.addEventListener('close', () => r(kq));
 });
@@ -82,17 +85,18 @@ function docForm(g) {
   });
   return r;
 }
-const oNhap = (nhan, name, v = '', them = '') => `<label class="o">${nhan}<input name="${name}" value="${esc(v)}" ${them}></label>`;
+const oNhap = (nhan, name, v = '', them = '') => `<label class="o">${nhan}<input name="${name}" value="${esc(v)}"${them.includes('"date"') ? ` data-ngay="${ngayVn(v)}"` : ''} ${them}></label>`;
 const oTien = (nhan, name, v) => `<label class="o">${nhan}<input class="tien" name="${name}" inputmode="numeric" value="${v ? tien(v) : ''}" placeholder="0"></label>`;
 const oChon = (nhan, name, ds, v) => `<label class="o">${nhan}<select name="${name}">${luaChon(ds, v)}</select></label>`;
 const luaChon = (ds, v) => ds.map(x => { const [k, t] = Array.isArray(x) ? x : [x, x]; return `<option value="${esc(k)}"${String(k) === String(v) ? ' selected' : ''}>${esc(t)}</option>`; }).join('');
-const nutLuu = (them = '') => `${them}<button class="nut chinh">Lưu</button>`;
+const nutLuu = (them = '') => `<button class="nut chinh">Lưu</button>${them}`;
 
 // ---------- sự kiện: data-a = tên hành động trong H, data-n = việc khi gõ/chọn ----------
 const H = {}, N = {};
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) H[b.dataset.a](b.dataset, b, e); });
 document.addEventListener('submit', e => e.preventDefault());
 document.addEventListener('input', e => {
+  if (e.target.type === 'date') e.target.dataset.ngay = ngayVn(e.target.value);
   const t = e.target;
   if (t.classList.contains('tien')) { const v = soTien(t.value); t.value = v ? tien(v) : ''; }
   if (t.dataset.n) N[t.dataset.n](t.type === 'checkbox' ? t.checked : t.value, t.dataset, t);
@@ -101,8 +105,8 @@ document.addEventListener('focusin', e => { if (e.target.classList.contains('tie
 
 // ---------- đăng nhập ----------
 function veDangNhap(loi = '') {
-  $$('dialog[open]').forEach(d => d.close()); $('#goi').hidden = true; S.toi = null;
-  $('#app').innerHTML = `<div class="vao"><form class="phieu" id="fvao"><div class="hang" style="flex-wrap:nowrap;gap:16px"><img src="${LOGO}" alt="Ngoại Ô café" width="84" height="84"><div><h1>Sổ Quầy</h1><p class="nhat">Đăng nhập để mở quầy</p></div></div>
+  $$('dialog[open]').forEach(d => d.close()); $('#goi').hidden = true; document.documentElement.classList.remove('khoa'); S.toi = null;
+  $('#app').innerHTML = `<div class="vao"><form id="fvao"><div class="hang" style="flex-wrap:nowrap;gap:16px"><img src="${LOGO}" alt="Ngoại Ô café" width="84" height="84"><div><h1>Sổ Quầy</h1><p class="nhat">Đăng nhập để mở quầy</p></div></div>
     ${oNhap('Tên đăng nhập', 'tenDN', '', 'autocomplete="username" autocapitalize="none" id="tenDN"')}
     <label class="o">Mật khẩu<input name="matKhau" type="password" autocomplete="current-password" id="matKhau"></label>
     <p class="loi" role="alert" ${loi ? '' : 'hidden'}>${esc(loi)}</p><button class="nut chinh">Đăng nhập</button></form></div>`;
@@ -124,20 +128,25 @@ const laQl = () => S.toi.vaiTro === 'quanly';
 const dsDm = loai => S.dm.danhMuc.filter(d => d.loai === loai).map(d => d.ten);
 
 // ---------- khung app ----------
-const TRANG = [['ban', 'Bán hàng', 'ban'], ['hoadon', 'Hóa đơn', 'bill'], ['baocao', 'Báo cáo', 'bieu'], ['nhanvien', 'Nhân viên', 'nguoi'], ['sanpham', 'Sản phẩm', 'ly'], ['dsban', 'Bàn', 'luoi'], ['cauhinh', 'Cấu hình', 'chinh']];
+const MENU = [['ban', 'Trang chủ'], ['Quản lý nhân viên', [['nhanvien', 'Danh sách nhân viên']]], ['Dữ liệu nguồn', [['sanpham', 'Sản phẩm'], ['dsban', 'Danh sách bàn'], ['cauhinh', 'Cấu hình chung']]], ['Báo cáo', [['baocao', 'Báo cáo chung'], ['hoadon', 'Danh sách hóa đơn chi tiết']]]];
 const VE = {};
 function veKhung() {
-  const ray = laQl() ? `<nav class="ray" aria-label="Chức năng"><img src="${LOGO}" alt="Ngoại Ô café" width="72" height="72">${TRANG.map(([k, t, h]) => `<button data-a="trang" data-k="${k}"${k === S.trang ? ' aria-current="page"' : ''}>${i(h)}${t}</button>`).join('')}<button class="cuoi" data-a="toi">${i('nguoi')}Tài khoản</button></nav>` : '';
-  $('#app').innerHTML = `<div class="khung${laQl() ? '' : ' mot'}">${ray}<main></main></div>`;
-  $('.ray [aria-current]')?.scrollIntoView({ inline: 'center', block: 'nearest' });
+  const nut = ([k, t]) => `<button data-a="trang" data-k="${k}"${k === S.trang ? ' aria-current="page"' : ''}>${t}</button>`;
+  $('#app').innerHTML = `<header class="dinh${laQl() ? '' : ' nv'}"><button class="logo" data-a="trang" data-k="ban" aria-label="Trang chủ"><img src="${LOGO}" alt="" width="46" height="46"></button>
+    <nav class="ngang" aria-label="Menu chính">${(laQl() ? MENU : MENU.slice(0, 1)).map(m => Array.isArray(m[1]) ? `<div class="nhom${m[1].some(x => x[0] === S.trang) ? ' dang' : ''}"><button class="cap" data-a="menu" aria-expanded="false">${m[0]}</button><div class="tha">${m[1].map(nut).join('')}</div></div>` : nut(m)).join('')}</nav>
+    <button class="avt" data-a="toi" aria-label="Tài khoản: ${esc(S.toi.ten)}" title="${esc(S.toi.ten)}">${esc([...S.toi.ten.trim().split(/\s+/).at(-1)][0] || '?')}</button>${laQl() ? `<button class="bagac" data-a="bagac" aria-label="Mở menu">${i('gach')}</button>` : ''}</header><main></main>`;
   VE[S.trang]();
 }
 H.trang = d => { S.trang = d.k; veKhung(); scrollTo(0, 0); };
+const dongMenu = () => $$('.nhom.mo').forEach(g => { g.classList.remove('mo'); $('[aria-expanded]', g)?.setAttribute('aria-expanded', 'false'); });
+H.menu = (d, b) => { const g = b.parentElement, mo = g.classList.contains('mo'); dongMenu(); if (!mo) { g.classList.add('mo'); b.setAttribute('aria-expanded', 'true'); } };
+document.addEventListener('click', e => { if (!e.target.closest('[data-a=menu]')) dongMenu(); });
+H.bagac = () => $('.dinh').classList.toggle('mo');
 H.toi = () => {
   const d = hop(S.toi.ten, `<p class="nhat">${esc(S.toi.tenDN)}, ${laQl() ? 'quản lý' : 'nhân viên'}</p><div class="luoi2" style="margin-top:16px">
     <label class="o ca">Mật khẩu hiện tại<input type="password" name="cu" autocomplete="current-password"></label>
     <label class="o">Mật khẩu mới<input type="password" name="moi" autocomplete="new-password"></label><label class="o">Nhập lại mật khẩu mới<input type="password" name="lai" autocomplete="new-password"></label></div>`,
-    '<button type="button" class="nut xoa" data-ra>Đăng xuất</button><button class="nut chinh">Đổi mật khẩu</button>',
+    '<button class="nut chinh">Đổi mật khẩu</button><button type="button" class="nut xoa" data-ra>Đăng xuất</button>',
     { luu: async f => { if (f.moi !== f.lai) throw new Error('Hai lần nhập mật khẩu mới chưa khớp.'); S.token = (await goi('doiMatKhau', f)).token; nho.dat('sq_token', S.token); bao('Đã đổi mật khẩu'); } });
   $('[data-ra]', d).onclick = () => { S.token = ''; nho.dat('sq_token', null); veDangNhap(); };
 };
@@ -151,16 +160,23 @@ async function dongBo(ep) {
     S.homNay = d.homNay;
     if (d.ban) nhanDon(d.ban);
     if (d.dmMoi) { const k = await goi('khoiDong'); S.toi = k.toi; nhanDm(k.dm); goi('anhMon').then(a => { S.anh = a; }).catch(() => {}); }
-    if (S.trang === 'ban') VE.ban();
+    if (S.trang === 'ban' && (d.ban || d.dmMoi)) VE.ban();
   } catch (e) { /* mất mạng tạm thời: lần sau thử lại */ }
 }
 setInterval(dongBo, 8000);
 document.addEventListener('visibilitychange', () => dongBo());
 
-// ---------- trang, tìm kiếm trong bảng ----------
-function phanTrang(ds, tt, moi = 20) {
-  const n = Math.max(1, Math.ceil(ds.length / moi)); tt.p = Math.min(Math.max(1, tt.p || 1), n);
-  return { ds: ds.slice((tt.p - 1) * moi, tt.p * moi), dau: (tt.p - 1) * moi, html: n < 2 ? '' : `<div class="trangso"><span class="nhat">Trang ${tt.p}/${n}, ${ds.length} mục</span><button class="vuong" data-a="lat" data-d="-1" aria-label="Trang trước"${tt.p < 2 ? ' disabled' : ''}>${i('lui')}</button><button class="vuong" data-a="lat" data-d="1" aria-label="Trang sau" style="transform:scaleX(-1)"${tt.p >= n ? ' disabled' : ''}>${i('lui')}</button></div>` };
+// ---------- bảng có "Hiển thị n mục", ô tìm kiếm và số trang ----------
+// BANG[khóa] = { tt: { p, moi, tim }, ve() }; ve chỉ vẽ lại phần bảng, không vẽ lại ô tìm kiếm.
+const BANG = {};
+const thanhBang = khoa => { const tt = BANG[khoa].tt; return `<div class="thanhbang"><label>Hiển thị <select data-n="moiTrang" data-b="${khoa}">${luaChon([10, 20, 50, 100], tt.moi)}</select> mục</label><label>Tìm kiếm: <input type="search" data-n="timBang" data-b="${khoa}" value="${esc(tt.tim)}"></label></div>`; };
+function phanTrang(ds, khoa) {
+  const tt = BANG[khoa].tt, n = Math.max(1, Math.ceil(ds.length / tt.moi)); tt.p = Math.min(Math.max(1, tt.p), n);
+  const dau = (tt.p - 1) * tt.moi, tu = Math.max(1, Math.min(tt.p - 2, n - 4)), nut = (p, t, them = '') => `<button type="button" data-a="lat" data-b="${khoa}" data-p="${p}" ${them}>${t}</button>`;
+  return { ds: ds.slice(dau, dau + tt.moi), dau, html: `<div class="trangso"><span>Hiển thị ${ds.length ? dau + 1 : 0} đến ${Math.min(dau + tt.moi, ds.length)} của ${ds.length} mục</span><div>${nut(tt.p - 1, '‹', `aria-label="Trang trước"${tt.p < 2 ? ' disabled' : ''}`)}${Array.from({ length: Math.min(5, n) }, (_, k) => nut(tu + k, tu + k, tu + k === tt.p ? 'aria-current="page"' : '')).join('')}${nut(tt.p + 1, '›', `aria-label="Trang sau"${tt.p >= n ? ' disabled' : ''}`)}</div></div>` };
 }
-let latTrang = null;
-H.lat = d => latTrang(Number(d.d));
+H.lat = d => { const b = BANG[d.b]; b.tt.p = Number(d.p); b.ve(); };
+N.moiTrang = (v, d) => { const b = BANG[d.b]; b.tt.moi = Number(v); b.tt.p = 1; b.ve(); };
+N.timBang = (v, d) => { const b = BANG[d.b]; b.tt.tim = v; b.tt.p = 1; b.ve(); };
+/** Cột lọc bên trái. nhom = [{ ten, n (tên việc trong N), chon: 'checkbox' | 'radio', ds: [[khóa, chữ, số đếm]], co(khóa) }] */
+const cotLoc = (nhom, xemTatCa) => `<aside class="loc" aria-label="Lọc"><div class="hang"><span>${i('loc')}LỌC</span><button class="nut vienx gon" data-a="${xemTatCa}">Xem tất cả</button></div>${nhom.map(g => `<details open><summary>${g.ten}</summary>${g.ds.map(([k, t, dem]) => `<label>${esc(t)}${dem === undefined ? '' : `<span>(${dem})</span>`}<input type="${g.chon}" name="${g.n}" value="${esc(k)}" data-n="${g.n}"${g.co(k) ? ' checked' : ''}></label>`).join('')}</details>`).join('')}</aside>`;

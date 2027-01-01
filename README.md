@@ -21,7 +21,7 @@ Các bước 1, 2, 3 và 5 đều dùng **tài khoản Google sẽ chứa dữ l
    Rồi vào tab **Actions > Cập nhật app > Run workflow**. Dấu tích xanh là code đã sang Apps Script.
 5. **Tạo dữ liệu.** Tải lại trang dự án Apps Script, mở `Code.gs`, chọn hàm **caiDat**, bấm **Chạy** và cấp quyền. Google sẽ báo app chưa được xác minh vì đây là app tự viết: chọn *Nâng cao*, rồi *Đi tới Sổ Quầy*. Xem **Nhật ký thực thi** để lấy mật khẩu `admin`.
 6. **Mở app.** Vào **Triển khai > Quản lý các tùy chọn triển khai**, mở link Ứng dụng web và đăng nhập.
-7. Đổi mật khẩu ở mục **Tài khoản**. Vào **Cấu hình** nhập tên quán, địa chỉ, điện thoại, wifi, khổ giấy và tạo tài khoản cho nhân viên. Vào **Sản phẩm > Nhập từ Excel** để dán thực đơn.
+7. Bấm hình tròn góc phải trên để đổi mật khẩu. Vào **Dữ liệu nguồn > Cấu hình chung** nhập tên quán, địa chỉ, điện thoại, wifi, khổ giấy và tạo tài khoản cho nhân viên. Vào **Dữ liệu nguồn > Sản phẩm > Nhập từ Excel** để dán thực đơn.
 
 File `.clasprc.json` mở được các dự án Apps Script của tài khoản đó, nên đừng gửi cho ai hay đưa vào repo. Lưu vào GitHub xong thì xóa file trên máy. Muốn thu hồi, vào <https://myaccount.google.com/connections> và gỡ *clasp*.
 
@@ -50,7 +50,7 @@ Tạo dự án mới, dán [`dist/Code.gs`](dist/Code.gs) vào file code có s�
 - **Pha chế:** lưu đơn, báo sang mục Chờ phục vụ trên mọi máy và in phiếu. Lần sau chỉ in phần gọi thêm hoặc hủy bớt.
 - **In bill:** chỉ in hóa đơn, không ghi nhận là đã thu. Nút **Thanh toán** mới ghi nhận tiền.
 - **Topping và tùy chọn:** không cộng tiền.
-- **Nhân viên** chỉ vào được trang bán hàng, không bớt món đã lên và không hủy hóa đơn đã báo pha chế. Các trang còn lại dành cho quản lý.
+- **Nhân viên** chỉ vào được Trang chủ, không bớt món đã lên và không hủy hóa đơn đã báo pha chế. Các trang còn lại dành cho quản lý.
 - **Thực lĩnh** = giờ làm × lương mỗi giờ − (tạm ứng − đã trả).
 
 ## In không cần bấm xác nhận
