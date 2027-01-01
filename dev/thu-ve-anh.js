@@ -37,6 +37,5 @@ const CONG = 8798, GOC = 'http://localhost:' + CONG;
     const le = (p, q) => [...p].filter(s => { const [x, y] = s.split(',').map(Number); for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) if (q.has((x + i) + ',' + (y + j))) return false; return true; }).length;
     console.log(k, `số ô lệch giữa ${A} và ${B}:`, le(a, b) + le(b, a), '/', a.size + b.size); assert.ok((le(a, b) + le(b, a)) / (a.size + b.size) < .01);
   }
-  for (const t in kq) console.log('ANH=' + t + '=' + require('zlib').gzipSync(kq[t].bill.join('\n')).toString('base64'));
   mc.kill(); console.log('TẤT CẢ ĐẠT');
 })().catch(e => { console.log(e.stack.slice(0, 1500)); process.exit(1); });

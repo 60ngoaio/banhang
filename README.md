@@ -21,7 +21,7 @@ Các bước 1, 2, 3 và 5 đều dùng **tài khoản Google sẽ chứa dữ l
    Rồi vào tab **Actions > Cập nhật app > Run workflow**. Dấu tích xanh là code đã sang Apps Script.
 5. **Tạo dữ liệu.** Tải lại trang dự án Apps Script, mở `Code.gs`, chọn hàm **caiDat**, bấm **Chạy** và cấp quyền. Google sẽ báo app chưa được xác minh vì đây là app tự viết: chọn *Nâng cao*, rồi *Đi tới Sổ Quầy*. Xem **Nhật ký thực thi** để lấy mật khẩu `admin`.
 6. **Mở app.** Vào **Triển khai > Quản lý các tùy chọn triển khai**, mở link Ứng dụng web và đăng nhập.
-7. Bấm hình tròn góc phải trên để đổi mật khẩu. Vào **Dữ liệu nguồn > Cấu hình chung** nhập tên quán, địa chỉ, điện thoại, wifi, khổ giấy in bill, khổ tem dán ly, tài khoản nhận chuyển khoản (để in mã QR lên bill) và tạo tài khoản cho nhân viên. Vào **Dữ liệu nguồn > Sản phẩm > Nhập từ Excel** để dán thực đơn.
+7. Bấm hình tròn góc phải trên để đổi mật khẩu. Vào **Dữ liệu nguồn > Cấu hình chung** nhập tên quán, địa chỉ, điện thoại, wifi, tài khoản nhận chuyển khoản (để in mã QR lên bill) và tạo tài khoản cho nhân viên. Khổ giấy, khổ tem và máy in chọn ở **Dữ liệu nguồn > Máy in**. Vào **Dữ liệu nguồn > Sản phẩm > Nhập từ Excel** để dán thực đơn.
 
 File `.clasprc.json` mở được các dự án Apps Script của tài khoản đó, nên đừng gửi cho ai hay đưa vào repo. Lưu vào GitHub xong thì xóa file trên máy. Muốn thu hồi, vào <https://myaccount.google.com/connections> và gỡ *clasp*.
 
@@ -51,7 +51,7 @@ Tạo dự án mới, dán [`dist/Code.gs`](dist/Code.gs) vào file code có s�
 - **In bill:** thu tiền và in hóa đơn cùng lúc, không hỏi lại. Phải bấm **Pha chế** hết món rồi mới in bill được. Không nhập tiền khách đưa thì coi như khách đưa đủ. Khách chuyển khoản thì chọn **Chuyển khoản** trước khi in; chọn sai thì quản lý sửa ở **Danh sách hóa đơn chi tiết**.
 - **Mã QR trên bill:** có sẵn số tiền và số hóa đơn, theo chuẩn VietQR, vẽ ngay trong app. Chưa nhập tài khoản ở **Cấu hình chung** thì bill không in phần này.
 - **Giấy cuộn:** mỗi tờ là một trang dài đúng bằng nội dung. In qua trình duyệt mà muốn tự cắt giấy thì bật phần cắt giấy (Auto cut) trong cài đặt máy in trên máy tính.
-- **Nút máy in cạnh từng món:** in tem dán ly, mỗi ly một tem.
+- **Nút máy in cạnh từng món:** in tem dán ly, mỗi ly một tem. Trang **Máy in** chọn được nhóm món nào cần tem và bật tự in tem khi bấm Pha chế.
 - **Topping và tùy chọn:** không cộng tiền.
 - **Nhân viên** chỉ vào được Trang chủ, không bớt món đã lên và không hủy hóa đơn đã báo pha chế. Các trang còn lại dành cho quản lý.
 - **Thực lĩnh** = giờ làm × lương mỗi giờ − (tạm ứng − đã trả).
@@ -75,6 +75,7 @@ Bấm In bill, Pha chế hay In tem ở máy nào, kể cả điện thoại, th
 - `node dev/build.js`: gộp `src` thành `dist`.
 - `npm test`: kiểm thử phần máy chủ trên bộ giả lập Apps Script và phần đẩy code.
 - `dev/trien-khai.js`: đẩy lên Apps Script, GitHub Actions chạy theo `.github/workflows/trien-khai.yml`. Từ chối ghi đè dự án đang chứa code khác.
+- `may-in/PhanMemIn.cs`: phần mềm in trên Windows, bộ cài biên dịch nó ngay trên máy của quán nên chỉ dùng cú pháp C# 5. Sửa thì tăng `BAN`, app sẽ nhắc cài lại. `.github/workflows/thu-phan-mem-in.yml` cài và in thử trên Windows thật (`dev/thu-phan-mem-in.js`), so ảnh tờ in giữa Chrome, Edge, Safari (`dev/thu-ve-anh.js`).
 - `node dev/may-chu.js`: chạy thử tại <http://localhost:8787>, dữ liệu chỉ nằm trong bộ nhớ.
 - Hàm máy chủ mới phải có tên kết thúc bằng `_`, nếu không ai mở link cũng gọi được hàm đó.
 - Thêm cột vào `LUOC_DO_` thì chỉ thêm ở cuối bảng, vì app đọc Sheet theo thứ tự cột và Sheet đang dùng không tự đổi theo. Thêm bảng mới thì phải chạy lại `caiDat`.
