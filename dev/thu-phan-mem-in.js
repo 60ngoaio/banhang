@@ -69,7 +69,7 @@ function docEscPos(b) {
     const tepPs = path.join(tam, 'tem.ps'); ps(`Add-PrinterDriver -Name 'MS Publisher Imagesetter'; Add-PrinterPort -Name '${tepPs}'; Add-Printer -Name 'Xprinter tem' -DriverName 'MS Publisher Imagesetter' -PortName '${tepPs}'`);
     await goi('luuCauHinh', { inTem: may.id + ':Xprinter tem' }); assert.deepEqual(await inThu('tem', 50, 30, [[c.b64], [c.b64]]), { xong: true });
     await cho(() => fs.existsSync(tepPs) && fs.statSync(tepPs).size > 1000, 'file ps'); await ngu(1500);
-    const khoPs = fs.readFileSync(tepPs, 'latin1').match(/^%%PageBoundingBox: [\d ]+/gm).map(x => x.split(': ')[1]); console.log(khoPs); assert.deepEqual(khoPs, ['0 0 142 85', '0 0 142 85']); // 50 x 30 mm
+    const chuPs = fs.readFileSync(tepPs, 'latin1'), khoPs = new Set(chuPs.match(/^%%PageBoundingBox: [\d ]+/gm)); console.log([...khoPs]); assert.deepEqual([[...khoPs], chuPs.match(/^%%Pages: \d+/m)[0]], [['%%PageBoundingBox: 0 0 142 85'], '%%Pages: 2']); // 50 x 30 mm
 
     buoc('Máy in tạm dừng thì báo lỗi, không in lén về sau');
     ps(`Get-CimInstance Win32_Printer -Filter "Name='Máy bill XP-80C'" | Invoke-CimMethod -MethodName Pause | Out-Null`); fs.rmSync(tepBill, { force: true });
