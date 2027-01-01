@@ -1,0 +1,222 @@
+// Kiểm thử phần máy chủ: node --test dev/kiem-thu.js
+const test = require('node:test'), assert = require('node:assert/strict');
+const ma = require('./build')()['Code.gs'], moiTruong = require('./gas-gia-lap');
+
+function moi() {
+  const m = moiTruong(ma);
+  m.ctx.caiDat();
+  const mk = m.nhatKy.join('\n').match(/Mật khẩu: (\S+)/)[1];
+  const ql = m.goi('dangNhap', { tenDN: 'admin', matKhau: mk }).data.token;
+  const ok = (fn, a, t = ql) => { const r = m.goi(fn, a, t); assert.ok(r.ok, fn + ': ' + r.error); return r.data; };
+  const loi = (fn, a, t = ql) => { const r = m.goi(fn, a, t); assert.ok(!r.ok, fn + ' đáng lẽ phải báo lỗi'); return r; };
+  ok('luuTaiKhoan', { tenDN: 'nv1', ten: 'Nhân viên 1', vaiTro: 'nhanvien', matKhau: 'matkhau1' });
+  const nv = m.goi('dangNhap', { tenDN: 'nv1', matKhau: 'matkhau1' }).data.token;
+  const kd = ok('khoiDong'), ban = t => kd.dm.dsBan.find(b => b.ten === t).id, sp = t => kd.dm.sanPham.find(s => s.ten === t).id;
+  const mo = (t, ds, them = {}) => ok('luuDon', { banId: ban(t), mon: ds.map(([ten, sl, x]) => ({ sp: sp(ten), sl, ...x })), ...them }, nv);
+  const don = () => ok('dongBo', { bv: '', cv: '' }).ban.don;
+  const goiThu = (d, khachDua) => ({ id: d.id, rev: d.rev, giam: d.giam, mon: d.mon.map(x => ({ id: x.id, sl: x.sl })), thu: { khachDua } });
+  const thu = (d, khachDua) => ok('luuDon', goiThu(d, khachDua), nv).don;
+  return { m, ql, nv, ok, loi, kd, ban, sp, mo, don, mk, thu, goiThu };
+}
+
+test('chỉ 4 hàm công khai gọi được từ trình duyệt', () => {
+  const { m } = moi();
+  const ham = [...ma.matchAll(/^function\s+([A-Za-z0-9_]+)/gm)].map(x => x[1]).filter(x => !x.endsWith('_'));
+  assert.deepEqual(ham.sort(), ['api', 'caiDat', 'datLaiMatKhau', 'doGet']);
+  m.phien.active = '';
+  assert.throws(() => m.ctx.caiDat(), /chủ app/);
+  assert.throws(() => m.ctx.datLaiMatKhau(), /chủ app/);
+});
+
+test('đăng nhập, phiên giả, khóa tài khoản', () => {
+  const { m, ql, nv, ok, loi } = moi();
+  assert.ok(!m.goi('dangNhap', { tenDN: 'admin', matKhau: 'sai' }).ok);
+  assert.ok(!m.goi('dangNhap', { tenDN: 'khong-co', matKhau: 'sai' }).ok);
+  for (const t of ['', 'a.b.c.d', ql.slice(0, -1) + (ql.endsWith('0') ? '1' : '0'), undefined]) assert.equal(m.goi('khoiDong', {}, t).code, 'DANG_NHAP');
+  assert.equal(m.goi('constructor', {}, ql).ok, false);
+  const id = ok('taiKhoan').find(x => x.tenDN === 'nv1').id;
+  ok('luuTaiKhoan', { id, tenDN: 'nv1', ten: 'NV', vaiTro: 'nhanvien', khoa: true });
+  assert.equal(loi('khoiDong', {}, nv).code, 'DANG_NHAP');
+  for (let i = 0; i < 9; i++) m.goi('dangNhap', { tenDN: 'admin', matKhau: 'sai' });
+  assert.match(m.goi('dangNhap', { tenDN: 'admin', matKhau: 'sai' }).error, /quá nhiều/);
+  assert.ok(!JSON.stringify(ok('taiKhoan')).includes('bam'));
+});
+
+test('nhân viên chỉ dùng được trang bán hàng', () => {
+  const { m, loi, nv, ok } = moi();
+  const quanLy = vmKeys(m, x => x.quanLy);
+  assert.ok(quanLy.length >= 20);
+  for (const fn of quanLy) assert.match(loi(fn, {}, nv).error, /quản lý/);
+  assert.equal(ok('khoiDong', {}, nv).dm.sanPham[0].giaVon, undefined);
+  function vmKeys(m, loc) { return Object.keys(m.ctx.API_).filter(k => loc(m.ctx.API_[k])); }
+});
+
+test('gọi món: giá lấy ở máy chủ, topping không cộng tiền, phiếu pha chế chỉ in phần mới', () => {
+  const t = moi();
+  let r = t.mo('1', [['Cà phê sữa', 2, { tc: 'Đá', tp: ['Kem muối'], gia: 1 }], ['Trà sen', 1]], { baoBep: true, giam: 4000 });
+  assert.equal(r.don.so, '001');
+  assert.equal(r.don.tong, 74000);
+  assert.equal(r.don.thanhTien, 70000);
+  assert.deepEqual(r.phieu.map(p => [p.ten, p.sl]), [['Cà phê sữa', 2], ['Trà sen', 1]]);
+  const [cf, tra] = r.don.mon;
+  r = t.ok('luuDon', { id: r.don.id, rev: r.don.rev, baoBep: true, mon: [{ id: cf.id, sl: 3 }, { sp: t.sp('Nước suối'), sl: 1 }] }, t.nv);
+  assert.deepEqual(r.phieu.map(p => [p.ten, p.sl]), [['Cà phê sữa', 1], ['Nước suối', 1], ['Trà sen', -1]]);
+  assert.equal(r.don.mon.length, 2);
+  assert.equal(t.loi('luuDon', { id: r.don.id, rev: 1, mon: [] }, t.nv).code, 'CU');
+  assert.match(t.loi('luuDon', { banId: t.ban('1'), mon: [{ sp: t.sp('Trà sen'), sl: 1 }] }, t.nv).error, /vừa có khách/);
+  assert.match(t.loi('luuDon', { banId: t.ban('2'), mon: [{ sp: t.sp('Trà sen'), sl: 1, tp: ['Hạt dẻ'] }] }, t.nv).error, /không có topping/);
+  assert.match(t.loi('luuDon', { banId: t.ban('2'), mon: [] }, t.nv).error, /chưa có món/);
+});
+
+test('món đã lên: nhân viên không bớt được, quản lý thì được', () => {
+  const t = moi(), { don } = t.mo('1', [['Trà sen', 2], ['Nước suối', 1]]);
+  t.ok('lenMon', { id: don.id, monId: don.mon[0].id, len: 1 }, t.nv);
+  const d = t.don()[0], a = { id: d.id, rev: d.rev, mon: [{ id: d.mon[1].id, sl: 1 }] };
+  assert.match(t.loi('luuDon', a, t.nv).error, /chỉ quản lý/);
+  assert.equal(t.ok('luuDon', a).don.mon.length, 1);
+});
+
+test('trả bàn: chưa thanh toán thì chặn, còn món chưa lên thì hỏi lại', () => {
+  const t = moi(), { don } = t.mo('1', [['Trà sen', 1]]), b = t.ban('1');
+  assert.match(t.loi('traBan', { banId: b }, t.nv).error, /chưa thanh toán/);
+  assert.match(t.loi('luuDon', t.goiThu(don, 1000), t.nv).error, /chưa đủ/);
+  const p = t.thu(don, 50000);
+  assert.equal(p.tienThoi, 20000);
+  assert.match(t.loi('luuDon', t.goiThu(p), t.nv).error, /đã được thanh toán/);
+  assert.match(t.loi('luuDon', { banId: b, mon: [{ sp: t.sp('Trà sen'), sl: 1 }] }, t.nv).error, /đã được thanh toán/);
+  assert.match(t.loi('luuDon', { id: p.id, rev: p.rev, mon: [] }, t.nv).error, /đã được thanh toán/);
+  assert.equal(t.loi('traBan', { banId: b }, t.nv).code, 'CHUA_LEN');
+  t.ok('traBan', { banId: b, chac: 1 }, t.nv);
+  assert.equal(t.don().length, 0);
+  assert.equal(t.ok('hoaDon', { tu: p.ngay, den: p.ngay })[0].so, '001');
+  assert.equal(t.mo('1', [['Trà sen', 1]]).don.so, '002');
+});
+
+test('chuyển bàn chỉ sang bàn trống', () => {
+  const t = moi();
+  t.mo('1', [['Trà sen', 1]]); t.mo('2', [['Nước suối', 1]]);
+  assert.match(t.loi('chuyenBan', { banId: t.ban('1'), sangId: t.ban('2') }, t.nv).error, /đang có khách/);
+  t.ok('chuyenBan', { banId: t.ban('1'), sangId: t.ban('7') }, t.nv);
+  const d = t.don().find(x => x.ban === '7');
+  assert.equal(d.khuVuc, 'Sân');
+  assert.ok(!t.don().some(x => x.ban === '1'));
+});
+
+test('gộp bàn: cùng chưa thanh toán thì nhập một bill', () => {
+  const t = moi();
+  t.mo('1', [['Trà sen', 1]], { giam: 1000 }); t.mo('2', [['Nước suối', 2]], { giam: 500 });
+  assert.match(t.loi('gopBan', { banId: t.ban('1'), sangId: t.ban('3') }, t.nv).error, /đang trống/);
+  t.ok('gopBan', { banId: t.ban('1'), sangId: t.ban('2') }, t.nv);
+  const ds = t.don();
+  assert.equal(ds.length, 1);
+  assert.deepEqual([ds[0].so, ds[0].ban, ds[0].tong, ds[0].giam], ['002', '2', 50000, 1500]);
+});
+
+test('gộp bàn: một bên đã thanh toán thì giữ nguyên hai bill', () => {
+  for (const daTra of [0, 1]) {
+    const t = moi(), d = [t.mo('1', [['Trà sen', 1]]).don, t.mo('2', [['Nước suối', 2]]).don];
+    t.thu(d[daTra]);
+    t.ok('gopBan', { banId: t.ban('1'), sangId: t.ban('2') }, t.nv);
+    const ds = t.don();
+    assert.equal(ds.length, 2);
+    assert.ok(ds.every(x => x.ban === '2'));
+    assert.equal(ds.find(x => !x.thuLuc).thanhTien, d[1 - daTra].thanhTien);
+    assert.equal(ds.find(x => x.thuLuc).thanhTien, d[daTra].thanhTien);
+    assert.match(t.loi('traBan', { banId: t.ban('2'), chac: 1 }, t.nv).error, /chưa thanh toán/);
+  }
+});
+
+test('chuyển món chỉ sang bàn có khách chưa thanh toán', () => {
+  const t = moi(), a = t.mo('1', [['Trà sen', 3], ['Nước suối', 1]]).don, b = t.mo('2', [['Cà phê đen', 1]]).don;
+  const c = t.mo('3', [['Cà phê đen', 1]]).don;
+  t.thu(c);
+  const q = (ban, sl) => ({ id: a.id, rev: a.rev, monId: a.mon[0].id, sangId: t.ban(ban), sl });
+  assert.match(t.loi('chuyenMon', q('4', 1), t.nv).error, /chưa thanh toán/);
+  assert.match(t.loi('chuyenMon', q('3', 1), t.nv).error, /chưa thanh toán/);
+  assert.match(t.loi('chuyenMon', q('2', 4), t.nv).error, /Số lượng/);
+  t.ok('chuyenMon', q('2', 2), t.nv);
+  let ds = t.don();
+  assert.equal(ds.find(x => x.id === a.id).thanhTien, 40000);
+  assert.equal(ds.find(x => x.id === b.id).thanhTien, 78000);
+  // chuyển hết món thì bàn cũ trống
+  for (let d; (d = t.don().find(x => x.id === a.id));) t.ok('chuyenMon', { id: d.id, rev: d.rev, monId: d.mon[0].id, sangId: t.ban('2'), sl: d.mon[0].sl }, t.nv);
+  assert.equal(t.don().find(x => x.id === b.id).thanhTien, 118000);
+});
+
+test('hủy bill: nhân viên chỉ hủy được bill chưa báo pha chế', () => {
+  const t = moi(), a = t.mo('1', [['Trà sen', 1]]).don, b = t.mo('2', [['Trà sen', 1]], { baoBep: true }).don;
+  t.ok('huyDon', { id: a.id, rev: a.rev }, t.nv);
+  assert.match(t.loi('huyDon', { id: b.id, rev: b.rev }, t.nv).error, /chỉ quản lý/);
+  t.ok('huyDon', { id: b.id, rev: b.rev });
+  assert.equal(t.don().length, 0);
+});
+
+test('hóa đơn và báo cáo', () => {
+  const t = moi(), a = t.mo('1', [['Trà sen', 2]], { thu: { khachDua: 100000 } }).don, n = a.ngay;
+  t.mo('2', [['Nước suối', 1]]);
+  t.ok('lenMon', { id: a.id, monId: a.mon[0].id, len: 1 }, t.nv);
+  t.ok('traBan', { banId: t.ban('1') }, t.nv);
+  let r = t.ok('baoCao', { tu: n, den: n });
+  assert.deepEqual([r.doanhSo, r.daThu, r.chuaThu, r.soBill, r.soMon, r.cot.length], [70000, 60000, 10000, 2, 2, 24]);
+  let h = t.ok('hoaDon', { tu: n, den: n }).find(x => x.id === a.id);
+  h = t.ok('suaHoaDon', { id: h.id, rev: h.rev, mon: [{ id: h.mon[0].id, sl: 1 }], giam: 0, khachDua: 50000 });
+  assert.deepEqual([h.thanhTien, h.daThu, h.tienThoi], [30000, 30000, 20000]);
+  assert.equal(t.loi('suaHoaDon', { id: h.id, rev: 0, mon: [] }).code, 'CU');
+  t.ok('xoaHoaDon', { id: h.id, rev: h.rev });
+  r = t.ok('baoCao', { tu: '2026-12-01', den: '2027-02-01' });
+  assert.equal(r.cot.length, 63);
+  assert.equal(t.ok('hoaDon', { tu: n, den: n }).length, 1);
+  const nk = Object.values(t.m.files)[0].ds.NhatKy.o.slice(1).map(x => x[2]);
+  assert.deepEqual(nk, ['Sửa hóa đơn', 'Xóa hóa đơn']);
+});
+
+test('lương = giờ × lương/giờ − (tạm ứng − đã trả), đổi lương không ảnh hưởng tháng trước', () => {
+  const t = moi();
+  let r = t.ok('luuNhanVien', { thang: '2027-01', ten: 'Nhân viên A', luongGio: 18000, sdt: '0900000555', ngaySinh: '2000-02-03' });
+  const nv = r.nhanVien[0];
+  assert.deepEqual([nv.sdt, nv.ngaySinh], ['0900000555', '2000-02-03']);
+  t.ok('luuGioCong', { nvId: nv.id, ngay: '2027-01-02', gio: '7,5', loai: 'Đi làm' });
+  t.ok('luuGioCong', { nvId: nv.id, ngay: '2027-02-02', gio: 10 });
+  t.ok('luuTamUng', { nvId: nv.id, ngay: '2027-01-05', soTien: 100000, daTra: 40000 });
+  t.ok('luuLuongGio', { thang: '2027-02', ds: [{ nvId: nv.id, luongGio: 20000 }] });
+  const th = m => { const x = t.ok('bangLuong', { thang: m }).nhanVien[0]; return [x.tongGio, x.tienCong, x.tamUng, x.thucLinh]; };
+  assert.deepEqual(th('2027-01'), [7.5, 135000, 60000, 75000]);
+  assert.deepEqual(th('2027-02'), [10, 200000, 0, 200000]);
+  assert.equal(t.ok('baoCao', { tu: '2027-01-01', den: '2027-02-28' }).luong, 335000);
+  assert.ok(!t.m.goi('luuGioCong', { nvId: nv.id, ngay: '2027-01-02', gio: 25 }, t.ql).ok);
+});
+
+test('danh mục: đổi tên lan sang sản phẩm, chặn công thức, nhập hàng loạt', () => {
+  const t = moi(), tim = (r, ten) => r.sanPham.find(s => s.ten === ten);
+  const id = (l, n) => t.kd.dm.danhMuc.find(d => d.loai === l && d.ten === n).id;
+  let r = t.ok('luuDanhMuc', { id: id('topping', 'Kem muối'), loai: 'topping', ten: 'Kem, mặn' });
+  assert.equal(tim(r, 'Cà phê sữa').topping, 'Thạch cà phê, Kem mặn');
+  r = t.ok('xoaDanhMuc', { id: id('tuychon', 'Nóng') });
+  assert.equal(tim(r, 'Cà phê đen').tuyChon, 'Đá');
+  assert.match(t.loi('xoaDanhMuc', { id: id('khuvuc', 'Sân') }).error, /còn bàn/);
+  const x = t.ok('nhapSanPham', { ds: [{ ten: '=HYPERLINK("x")', giaBan: 1000, nhom: 'Mới', dvt: 'ly' }, { ten: 'trà sen', giaBan: 1 }] });
+  assert.deepEqual([x.them, x.boQua], [1, 1]);
+  const s = x.dm.sanPham.at(-1);
+  assert.deepEqual([s.ten, s.nhom, s.dvt], ['HYPERLINK("x")', 'Mới', 'Ly']);
+  assert.match(t.loi('luuSanPham', { ten: 'Trà Sen' }).error, /Đã có/);
+  assert.match(t.loi('luuSanPham', { ten: 'Z', anh: 'javascript:alert(1)' }).error, /Ảnh/);
+});
+
+test('máy khách hỏi định kỳ không đọc Sheet khi chưa có gì mới', () => {
+  const t = moi(), kd = t.ok('khoiDong', {}, t.nv), truoc = t.m.dem.doc;
+  const r = t.ok('dongBo', { bv: kd.ban.bv, cv: kd.dm.cv }, t.nv);
+  assert.deepEqual([r.ban, r.dmMoi, t.m.dem.doc - truoc], [null, false, 0]);
+  t.mo('1', [['Trà sen', 1]]);
+  assert.equal(t.ok('dongBo', { bv: kd.ban.bv, cv: kd.dm.cv }, t.nv).ban.don.length, 1);
+});
+
+test('chạy lại caiDat không mất dữ liệu, datLaiMatKhau đổi được mật khẩu', () => {
+  const t = moi();
+  t.mo('1', [['Trà sen', 1]]);
+  t.m.ctx.caiDat();
+  assert.equal(t.don().length, 1);
+  t.m.ctx.datLaiMatKhau();
+  assert.ok(!t.m.goi('dangNhap', { tenDN: 'admin', matKhau: t.mk }).ok);
+  const mk = t.m.nhatKy.at(-1).match(/mới: (\S+)/)[1];
+  assert.ok(t.m.goi('dangNhap', { tenDN: 'admin', matKhau: mk }).ok);
+});
