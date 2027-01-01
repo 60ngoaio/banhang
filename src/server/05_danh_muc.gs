@@ -1,5 +1,5 @@
 /** Khởi động app, thực đơn, bàn, danh mục và cấu hình quán. */
-var CAU_HINH_ = { tenQuan: 60, diaChi: 120, dienThoai: 30, loiCam: 120, wifi: 60, khoGiay: 2, temRong: 3, temCao: 3 };
+var CAU_HINH_ = { tenQuan: 60, diaChi: 120, dienThoai: 30, loiCam: 120, wifi: 60, khoGiay: 2, temRong: 3, temCao: 3, nganHang: 6, soTk: 19, tenTk: 50 };
 
 function sach_(o) { var r = Object.assign({}, o); delete r._r; return r; }
 function cauHinh_() {
@@ -152,6 +152,17 @@ function xoaDanhMuc_(a) {
   if (d.loai !== 'khuvuc') doiTenDm_(d.loai, d.ten, '');
   return xongDm_();
 }
+/** Tài khoản nhận chuyển khoản để in mã QR lên bill: phải đủ cả 3 mục, hoặc bỏ trống cả 3 để không in mã. */
+function taiKhoanNhan_(a) {
+  a.nganHang = chu_(a.nganHang);
+  a.soTk = chu_(a.soTk).replace(/[\s.\-]/g, '');
+  a.tenTk = chu_(a.tenTk).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'D').toUpperCase().replace(/[^A-Z0-9 ]/g, ' ').replace(/ +/g, ' ').trim();
+  buTieuDe_();
+  if (!a.nganHang && !a.soTk && !a.tenTk) return;
+  if (!/^\d{6}$/.test(a.nganHang)) throw loi_('Bạn chọn ngân hàng nhận chuyển khoản.');
+  if (!/^[0-9A-Za-z]{4,19}$/.test(a.soTk)) throw loi_('Số tài khoản phải từ 4 đến 19 ký tự, chỉ gồm chữ và số.');
+  if (!a.tenTk) throw loi_('Bạn nhập tên chủ tài khoản.');
+}
 function luuCauHinh_(a) {
   ['temRong', 'temCao'].forEach(function (k) {
     if (a[k] === undefined) return;
@@ -159,6 +170,7 @@ function luuCauHinh_(a) {
     if (!(n >= 15 && n <= 150)) throw loi_('Khổ tem dán ly phải từ 15 đến 150 mm.');
     a[k] = n;
   });
+  if (a.soTk !== undefined) taiKhoanNhan_(a);
   Object.keys(CAU_HINH_).forEach(function (k) {
     if (a[k] === undefined) return;
     var v = chu_(a[k], CAU_HINH_[k]), x = doc_('CauHinh').filter(function (c) { return c.khoa === k; })[0];

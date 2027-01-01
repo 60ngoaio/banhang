@@ -88,6 +88,66 @@ test('thu tiền: phải báo pha chế trước, không nhập khách đưa th�
   assert.deepEqual([r.khachDua, r.tienThoi, r.daThu], [50000, 0, 50000]);
 });
 
+test('hình thức thanh toán: mặc định tiền mặt, chuyển khoản thì tính đúng số tiền', () => {
+  const t = moi(), thu = (b, them) => t.mo(b, [['Trà sen', 1]], { baoBep: true, thu: them }).don;
+  const xem = d => [d.hinhThuc, d.khachDua, d.tienThoi, d.daThu];
+  assert.equal(t.mo('4', [['Trà sen', 1]]).don.hinhThuc, '');
+  assert.deepEqual(xem(thu('1', { khachDua: 50000 })), ['Tiền mặt', 50000, 20000, 30000]);
+  const d = thu('2', { khachDua: 50000, hinhThuc: 'Chuyển khoản' });
+  assert.deepEqual(xem(d), ['Chuyển khoản', 30000, 0, 30000]);
+  assert.equal(thu('3', { hinhThuc: '<b>lạ</b>' }).hinhThuc, 'Tiền mặt');
+  // quản lý sửa lại sau khi đã trả bàn
+  t.ok('traBan', { banId: t.ban('2'), chac: 1 });
+  let r = t.ok('suaHoaDon', { id: d.id, rev: d.rev, giam: 0, khachDua: 100000, hinhThuc: 'Tiền mặt' });
+  assert.deepEqual(xem(r), ['Tiền mặt', 100000, 70000, 30000]);
+  r = t.ok('suaHoaDon', { id: r.id, rev: r.rev, giam: 0, hinhThuc: 'Chuyển khoản' });
+  r = t.ok('suaHoaDon', { id: r.id, rev: r.rev, giam: 1000 });
+  assert.deepEqual(xem(r), ['Chuyển khoản', 29000, 0, 29000], 'không gửi hình thức thì giữ nguyên');
+});
+
+test('sheet tạo từ bản cũ, chưa có cột hình thức thanh toán', () => {
+  const t = moi(), ds = Object.values(t.m.files)[0].ds, cot = ds.DonMo.o[0].length;
+  const cu = t.mo('1', [['Trà sen', 1]], { baoBep: true, thu: {} }).don;
+  for (const k of ['DonMo', 'HoaDon']) ds[k].o.forEach(d => { d.length = cot - 1; });
+  t.m.ctx.BANG_ = {};
+  assert.equal(t.don()[0].hinhThuc, '');
+  t.ok('luuCauHinh', { nganHang: '970436', soTk: '0123456789', tenTk: 'QUAN THU' });
+  for (const k of ['DonMo', 'HoaDon']) assert.equal(ds[k].o[0][cot - 1], 'hinhThuc');
+  t.ok('traBan', { banId: t.ban('1'), chac: 1 });
+  const n = t.ok('hoaDon', { tu: cu.ngay, den: cu.ngay });
+  assert.deepEqual([n.length, n[0].thanhTien, n[0].mon.length], [1, 30000, 1]);
+});
+
+test('tài khoản nhận chuyển khoản', () => {
+  const t = moi(), xem = () => { const c = t.ok('khoiDong', {}, t.nv).dm.cauHinh; return [c.nganHang, c.soTk, c.tenTk]; };
+  assert.deepEqual(xem(), ['', '', '']);
+  t.ok('luuCauHinh', { nganHang: '970436', soTk: ' 0123 456.789 ', tenTk: 'Nguyễn Thị Đẹp' });
+  assert.deepEqual(xem(), ['970436', '0123456789', 'NGUYEN THI DEP'], 'giữ số 0 đầu, bỏ dấu tên');
+  const du = { nganHang: '970436', soTk: '0123456789', tenTk: 'A' };
+  for (const [sai, loi] of [[{ nganHang: '' }, /ngân hàng/], [{ nganHang: 'abc' }, /ngân hàng/], [{ soTk: '12' }, /4 đến 19/], [{ soTk: '1'.repeat(20) }, /4 đến 19/], [{ soTk: '12<b>45' }, /4 đến 19/], [{ tenTk: ' ' }, /tên chủ/]])
+    assert.match(t.loi('luuCauHinh', { ...du, ...sai }).error, loi);
+  t.ok('luuCauHinh', { tenQuan: 'Quán A' });
+  assert.equal(xem()[1], '0123456789', 'lưu mục khác không làm mất tài khoản');
+  t.ok('luuCauHinh', { nganHang: '', soTk: '', tenTk: '' });
+  assert.deepEqual(xem(), ['', '', '']);
+  assert.match(t.loi('luuCauHinh', du, t.nv).error, /quản lý/);
+});
+
+test('mã QR chuyển khoản đúng chuẩn VietQR', () => {
+  const ma = ['1_chung.js', '2_ma_qr.js'].map(f => require('fs').readFileSync(__dirname + '/../src/ui/' + f, 'utf8'));
+  const c = require('vm').createContext({});
+  require('vm').runInContext(ma[0].match(/^const khongDau = .*$/m)[0] + ma[1] + ';this.T = { noiDungQr, bangQr, chuNganHang, NGAN_HANG };', c);
+  const s = c.T.noiDungQr({ nganHang: '970436', soTk: '0123456789' }, 45000, '001 QUAN THU');
+  assert.equal(s, '00020101021238540010A00000072701240006970436011001234567890208QRIBFTTA53037045405450005802VN62160812001 QUAN THU6304C32C');
+  // bảng ô đã đối chiếu từng ô với thư viện qrcode
+  const o = c.T.bangQr(s);
+  assert.equal(o.length, 45);
+  assert.equal(require('crypto').createHash('sha256').update(o.map(d => d.map(Number).join('')).join('')).digest('hex').slice(0, 16), 'a353fd0a8066c072');
+  assert.throws(() => c.T.bangQr('x'.repeat(214)), /quá dài/);
+  assert.equal(c.T.chuNganHang('001 Ngoài Đường – quán "đẹp" nhất phố', 25), '001 NGOAI DUONG QUAN DEP');
+  assert.ok(c.T.NGAN_HANG.every(([ma]) => /^\d{6}$/.test(ma)) && new Set(c.T.NGAN_HANG.map(x => x[0])).size === c.T.NGAN_HANG.length);
+});
+
 test('khổ tem dán ly', () => {
   const t = moi(), kho = () => { const c = t.ok('khoiDong').dm.cauHinh; return [Number(c.temRong), Number(c.temCao)]; };
   assert.deepEqual(kho(), [50, 30]);

@@ -138,7 +138,7 @@ function tachDs_(v) {
 }
 
 /** Lớp đọc ghi Google Sheet. Mỗi sheet là một bảng, dòng 1 là tên cột. Kiểu cột: s = chữ, n = số, b = 1/0. */
-var COT_DON_ = 'id:s,so:s,ngay:s,taoLuc:s,banId:s,ban:s,khuVuc:s,ghiChu:s,moTa:s,tong:n,giam:n,thanhTien:n,daThu:n,khachDua:n,tienThoi:n,thuLuc:s,dongLuc:s,nguoiTao:s,nguoiThu:s,rev:n,mon:s';
+var COT_DON_ = 'id:s,so:s,ngay:s,taoLuc:s,banId:s,ban:s,khuVuc:s,ghiChu:s,moTa:s,tong:n,giam:n,thanhTien:n,daThu:n,khachDua:n,tienThoi:n,thuLuc:s,dongLuc:s,nguoiTao:s,nguoiThu:s,rev:n,mon:s,hinhThuc:s';
 var LUOC_DO_ = {
   CauHinh:  'khoa:s,giaTri:s',
   DanhMuc:  'id:s,loai:s,ten:s,thuTu:n',
@@ -179,6 +179,13 @@ function sheet_(ten) {
   var sh = SS_.getSheetByName(ten);
   if (!sh) throw loi_('Thiếu sheet "' + ten + '". Chạy lại hàm caiDat để tạo.');
   return sh;
+}
+/** Sheet tạo từ bản cũ thiếu tên cột mới thêm ở cuối: ghi bổ sung vào dòng tiêu đề, dữ liệu giữ nguyên. */
+function buTieuDe_() {
+  ['DonMo', 'HoaDon'].forEach(function (ten) {
+    var sh = sheet_(ten), cot = cot_(ten), n = cot.length, co = sh.getRange(1, 1, 1, n).getValues()[0];
+    cot.forEach(function (c, i) { if (!co[i]) sh.getRange(1, i + 1).setValues([[c.ten]]).setFontWeight('bold'); });
+  });
 }
 function doiDoc_(v, kieu) {
   if (kieu === 'n') { var n = Number(v); return isFinite(n) ? n : 0; }
@@ -374,7 +381,7 @@ function soMoi_() {
 function donMoi_(ban, u) {
   var luc = bayGio_();
   return { id: maMoi_('d'), so: soMoi_(), ngay: luc.slice(0, 10), taoLuc: luc, banId: ban.id, ban: ban.ten, khuVuc: ban.khuVuc,
-    ghiChu: '', giam: 0, daThu: 0, khachDua: 0, tienThoi: 0, thuLuc: '', dongLuc: '', nguoiTao: u.ten, nguoiThu: '', rev: 0, mon: '[]' };
+    ghiChu: '', giam: 0, daThu: 0, khachDua: 0, tienThoi: 0, thuLuc: '', hinhThuc: '', dongLuc: '', nguoiTao: u.ten, nguoiThu: '', rev: 0, mon: '[]' };
 }
 function datBan_(o, ban) { o.banId = ban.id; o.ban = ban.ten; o.khuVuc = ban.khuVuc; }
 function banDung_(id) {
@@ -411,7 +418,7 @@ function soLuong_(v) {
 }
 
 /**
- * Lưu bill. a = { id?, rev?, banId, ghiChu, giam, mon:[{id?, sp, tc, tp, gc, sl}], baoBep?, thu?: {khachDua} }
+ * Lưu bill. a = { id?, rev?, banId, ghiChu, giam, mon:[{id?, sp, tc, tp, gc, sl}], baoBep?, thu?: {khachDua, hinhThuc} }
  * Trả về bill, phiếu pha chế (phần mới so với lần báo trước) và trạng thái mọi bàn.
  */
 function luuDon_(a, u) {
@@ -457,7 +464,7 @@ function luuDon_(a, u) {
   if (!datMon_(o, mon)) throw loi_('Bill chưa có món nào. Muốn bỏ hẳn bill, bạn bấm Hủy bill.');
   if (a.thu) {
     if (mon.some(function (m) { return !m.len && m.sl !== m.bep; })) throw loi_('Bạn bấm Pha chế trước nhé.');
-    thu_(o, a.thu.khachDua, u);
+    thu_(o, a.thu, u);
   }
   luu_(o);
   return { don: donRa_(o), phieu: phieu, ban: xongDon_() };
@@ -472,12 +479,18 @@ function phieuBep_(mon) {
   });
   return ra;
 }
-function thu_(o, khachDua, u) {
-  var dua = tien_(khachDua);
+var CHUYEN_KHOAN_ = 'Chuyển khoản';
+/** Ghi số tiền đã thu. Chuyển khoản, hoặc không nhập tiền khách đưa, thì tính là đưa đủ. */
+function ghiThu_(o, khachDua, hinhThuc) {
+  o.hinhThuc = hinhThuc === CHUYEN_KHOAN_ ? CHUYEN_KHOAN_ : 'Tiền mặt';
+  var dua = o.hinhThuc === CHUYEN_KHOAN_ ? 0 : tien_(khachDua);
   if (dua && dua < o.thanhTien) throw loi_('Khách đưa chưa đủ tiền.');
   o.daThu = o.thanhTien;
   o.khachDua = dua || o.thanhTien;
   o.tienThoi = o.khachDua - o.thanhTien;
+}
+function thu_(o, a, u) {
+  ghiThu_(o, a.khachDua, a.hinhThuc);
   o.thuLuc = bayGio_();
   o.nguoiThu = u.ten;
   congLuotBan_(monCua_(o));
@@ -575,7 +588,7 @@ function gopBan_(a, u) {
 }
 
 /** Khởi động app, thực đơn, bàn, danh mục và cấu hình quán. */
-var CAU_HINH_ = { tenQuan: 60, diaChi: 120, dienThoai: 30, loiCam: 120, wifi: 60, khoGiay: 2, temRong: 3, temCao: 3 };
+var CAU_HINH_ = { tenQuan: 60, diaChi: 120, dienThoai: 30, loiCam: 120, wifi: 60, khoGiay: 2, temRong: 3, temCao: 3, nganHang: 6, soTk: 19, tenTk: 50 };
 
 function sach_(o) { var r = Object.assign({}, o); delete r._r; return r; }
 function cauHinh_() {
@@ -728,6 +741,17 @@ function xoaDanhMuc_(a) {
   if (d.loai !== 'khuvuc') doiTenDm_(d.loai, d.ten, '');
   return xongDm_();
 }
+/** Tài khoản nhận chuyển khoản để in mã QR lên bill: phải đủ cả 3 mục, hoặc bỏ trống cả 3 để không in mã. */
+function taiKhoanNhan_(a) {
+  a.nganHang = chu_(a.nganHang);
+  a.soTk = chu_(a.soTk).replace(/[\s.\-]/g, '');
+  a.tenTk = chu_(a.tenTk).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'D').toUpperCase().replace(/[^A-Z0-9 ]/g, ' ').replace(/ +/g, ' ').trim();
+  buTieuDe_();
+  if (!a.nganHang && !a.soTk && !a.tenTk) return;
+  if (!/^\d{6}$/.test(a.nganHang)) throw loi_('Bạn chọn ngân hàng nhận chuyển khoản.');
+  if (!/^[0-9A-Za-z]{4,19}$/.test(a.soTk)) throw loi_('Số tài khoản phải từ 4 đến 19 ký tự, chỉ gồm chữ và số.');
+  if (!a.tenTk) throw loi_('Bạn nhập tên chủ tài khoản.');
+}
 function luuCauHinh_(a) {
   ['temRong', 'temCao'].forEach(function (k) {
     if (a[k] === undefined) return;
@@ -735,6 +759,7 @@ function luuCauHinh_(a) {
     if (!(n >= 15 && n <= 150)) throw loi_('Khổ tem dán ly phải từ 15 đến 150 mm.');
     a[k] = n;
   });
+  if (a.soTk !== undefined) taiKhoanNhan_(a);
   Object.keys(CAU_HINH_).forEach(function (k) {
     if (a[k] === undefined) return;
     var v = chu_(a[k], CAU_HINH_[k]), x = doc_('CauHinh').filter(function (c) { return c.khoa === k; })[0];
@@ -787,7 +812,7 @@ function timHoaDon_(id, rev) {
   if (Number(rev) !== o.rev) throw loi_('Hóa đơn vừa được sửa ở máy khác. Bạn tải lại danh sách.', 'CU');
   return { o: o, bang: bang };
 }
-/** Quản lý sửa số lượng, giảm giá, tiền khách đưa. a.mon = [{id, sl}] */
+/** Quản lý sửa số lượng, giảm giá, tiền khách đưa, hình thức thanh toán. a.mon = [{id, sl}] */
 function suaHoaDon_(a, u) {
   var t = timHoaDon_(a.id, a.rev), o = t.o, truoc = o.thanhTien + 'đ: ' + o.moTa, sl = {};
   (a.mon || []).forEach(function (x) { sl[x.id] = soLuong_(x.sl); });
@@ -796,13 +821,7 @@ function suaHoaDon_(a, u) {
   mon = mon.filter(function (m) { return m.sl > 0 || (!o.thuLuc && m.bep > 0 && !m.len); });
   o.giam = tien_(a.giam);
   if (!datMon_(o, mon)) throw loi_('Hóa đơn phải còn ít nhất một món. Muốn bỏ hẳn, bạn dùng Xóa.');
-  if (o.thuLuc) {
-    var dua = tien_(a.khachDua) || o.thanhTien;
-    if (dua < o.thanhTien) throw loi_('Khách đưa chưa đủ tiền.');
-    o.daThu = o.thanhTien;
-    o.khachDua = dua;
-    o.tienThoi = dua - o.thanhTien;
-  }
+  if (o.thuLuc) ghiThu_(o, a.khachDua, a.hinhThuc === undefined ? o.hinhThuc : a.hinhThuc);
   o.rev++;
   sua_(t.bang, o);
   ghiNhatKy_(u, 'Sửa hóa đơn', 'HĐ ' + o.so + ' ngày ' + o.ngay + ' | trước: ' + truoc + ' | sau: ' + o.thanhTien + 'đ: ' + o.moTa);

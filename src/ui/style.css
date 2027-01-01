@@ -206,6 +206,18 @@ main { width: min(1140px, 100% - 24px); margin: 0 auto; padding-bottom: 48px; }
 .bill footer { background: var(--nen2); border-radius: 0 0 6px 6px; padding: 10px 16px 12px; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 /* In bill mờ đi khi còn món chưa báo pha chế; vẫn bấm được để hiện lời nhắc */
 .nut[aria-disabled=true] { opacity: .5; }
+.hthuc { display: inline-flex; border: 1px solid var(--vien); border-radius: var(--bo); overflow: hidden; }
+.hthuc label { position: relative; cursor: pointer; }
+.hthuc label + label { border-left: 1px solid var(--vien); }
+.tong .hthuc input { position: absolute; inset: 0; width: 100% !important; height: 100%; min-height: 0 !important; margin: 0; opacity: 0; cursor: pointer; }
+.hthuc span { display: grid; place-items: center; min-height: 34px; padding: 0 11px; font-size: 14px; color: var(--muc); }
+.hthuc input:checked + span { background: var(--xanh); color: #fff; }
+.hthuc input:focus-visible + span { outline: 2px solid var(--muc); outline-offset: -4px; }
+.tong select { width: 172px; font-size: 14px; }
+.tong input:disabled { opacity: .5; }
+.qrthu { display: flex; align-items: center; gap: 16px; }
+.qrthu .hinh { flex: none; padding: 12px 12px 8px; border: 1px solid var(--vien); border-radius: var(--bo); background: #fff; color: #000; text-align: center; max-width: 190px; }
+.qrthu .qr { display: block; margin: 0 auto 6px; }
 .nhay { position: fixed; right: 0; top: 130px; z-index: 31; display: grid; gap: 4px; }
 .nhay button { width: 38px; height: 42px; border: 0; background: #fff; border-radius: 6px 0 0 6px; box-shadow: 0 2px 8px #0006; font-weight: 700; color: var(--xanh); }
 .xembill { display: none; }
@@ -398,6 +410,58 @@ td.trai { min-width: 118px; }
 .tem .giua1 { flex: 1; min-height: 0; overflow: hidden; display: grid; align-content: safe center; overflow-wrap: anywhere; }
 .tem .ten { font-size: 1.3em; }
 
+/* Giấy in cuộn. Đặt ngoài @media print vì phải đo chiều cao trên màn hình để cắt giấy đúng chỗ. */
+:is(#in, .thutem) { color: #000; font: 12px/1.35 Arial, sans-serif; }
+:is(#in, .thutem) .to { width: var(--kho, 72mm); margin: 0 auto; padding: 2mm 0 6mm; break-after: page; }
+:is(#in, .thutem) .to:last-child { break-after: auto; }
+:is(#in, .thutem) .dq { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 11.5px; }
+:is(#in, .thutem) .dq img { width: 18mm; }
+:is(#in, .thutem) h2 { font-size: 19px; text-align: center; margin: 5px 0 4px; }
+:is(#in, .thutem) .l { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+:is(#in, .thutem) .l > :last-child { flex: none; text-align: right; white-space: nowrap; }
+:is(#in, .thutem) .bb { font-size: 16px; justify-content: space-around; border-bottom: 1px solid #000; padding-bottom: 2px; }
+:is(#in, .thutem) .ke1 { border-bottom: 1px solid #000; padding: 3px 0; }
+:is(#in, .thutem) .cham { border-bottom: 1px dotted #000; padding: 2px 0; }
+:is(#in, .thutem) .cham:has(+ .ke1) { border-bottom: 0; padding-bottom: 0; }
+:is(#in, .thutem) .dam1 { font-weight: 700; }
+:is(#in, .thutem) .cam { text-align: center; padding-top: 5px; }
+/* Bill: cỡ chữ và khoảng cách đo theo mẫu của quán */
+:is(#in, .thutem) .tobill { width: calc(var(--kho, 72mm) - 2mm); font: 400 11.7px/18px Inter, Arial, sans-serif; }
+.tobill .khung { border: 1.5px solid #000; padding: 0 3.5px; }
+.tobill .rang { display: block; width: calc(100% - 1px); margin: 7px auto 5.5px; }
+.tobill .rang line { stroke: #000; stroke-width: 5; stroke-linecap: round; stroke-dasharray: 0 13.5; }
+.tobill .quan { display: flex; align-items: center; gap: 8px; padding: 0 3px 6px; border-bottom: 4px double #000; font-size: 10.5px; line-height: 15px; }
+.tobill .quan img { width: 47px; flex: none; border-radius: 50%; }
+.tobill .quan b { font-size: 10.1px; }
+.tobill .muc1 { padding: 4.5px 4px; border-bottom: 1px solid #000; }
+.tobill .muc1:last-child { border-bottom: 0; }
+.tobill b { font-weight: 700; }
+.tobill .l > :first-child { min-width: 0; overflow-wrap: anywhere; }
+.tobill .nhe { font-size: 10.5px; line-height: 14px; }
+.tobill .cotbill, .tobill .can > span { font-family: "Barlow Condensed", "Arial Narrow", Arial, sans-serif; font-weight: 700; }
+.tobill .cotbill { font-size: 10.6px; line-height: 15px; }
+.tobill .dauto { padding: 9px 4px 5px; }
+:is(#in, .thutem) .dauto .l { align-items: center; }
+:is(#in, .thutem) .dauto h2 { flex: none; margin: 0 0 4px; text-align: left; font: 700 27.4px/1 "Barlow Condensed", "Arial Narrow", Arial, sans-serif; }
+:is(#in, .thutem) .dauto .sban { flex: 0 1 auto; min-width: min(83px, 100% - 95px); max-width: calc(100% - 95px); margin-bottom: 6px; padding: 4.5px 8px 3.5px; border: 1.5px solid #000; font: 700 16.6px/19px "Barlow Condensed", "Arial Narrow", Arial, sans-serif; text-align: center; white-space: normal; overflow-wrap: anywhere; }
+.dauto b { font-size: 11.6px; }
+.tobill .mot1 { padding: 5px 4px 6px; }
+.tobill .mot1 + .mot1 { border-top: 1px dashed #000; }
+.tobill .mot1:has(+ .mot1) { border-bottom: 0; }
+.mot1 .l { font-size: 12.4px; line-height: 17px; }
+:is(#in, .thutem) .can { flex-wrap: wrap; align-items: center; align-content: center; min-height: 36px; }
+.tobill .can > span { white-space: nowrap; }
+.tobill .can > span { font-size: 17.2px; }
+.tobill .can > b { margin-left: auto; font-size: 20.3px; line-height: 27px; }
+.tobill .quet, .tobill .camon { text-align: center; }
+.tobill .quet .cotbill { font-size: 14.6px; line-height: 22px; }
+.tobill .qr { display: block; margin: 7px auto 8px; }
+.tobill .quet b { display: block; font-size: 11.3px; }
+.tobill .camon { padding: 7px 4px 6px; }
+.camon > * { display: block; }
+.camon i { font: italic 400 13.4px/20px Lora, Georgia, serif; }
+.camon b { font-size: 11px; }
+
 @media (max-width: 991px) {
   .quay, .haiben { grid-template-columns: minmax(0, 1fr); }
   .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
@@ -468,6 +532,7 @@ td.trai { min-width: 118px; }
   .nhay button { width: 42px; height: 42px; }
   input:not([type=checkbox]):not([type=radio]):not([type=file]), select, textarea, .dauthe select, .daumon .mot label.o select { min-height: 44px; font-size: 16px; }
   .tong input, .thanhbang input, .thanhbang select { min-height: 40px !important; }
+  .hthuc span { min-height: 40px; }
   .dem3 button { width: 44px; height: 42px; } .dem3 b, .dem3 input { min-height: 42px !important; line-height: 42px; }
   .tich, .gat, .loc label, .loc summary { min-height: 40px; }
   .nhomtich div { max-height: 148px; }
@@ -483,19 +548,6 @@ td.trai { min-width: 118px; }
   html, body { background: #fff; }
   body::before { display: none; }
   body > *:not(#in) { display: none !important; }
-  #in { display: block; color: #000; font: 12px/1.35 Arial, sans-serif; }
-  #in .to { width: var(--kho, 72mm); margin: 0 auto; padding: 2mm 0 6mm; break-after: page; }
-  #in .to:last-child { break-after: auto; }
-  #in .dq { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 11.5px; }
-  #in .dq img { width: 18mm; }
-  #in h2 { font-size: 19px; text-align: center; margin: 5px 0 4px; }
-  #in .l { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
-  #in .l > :last-child { text-align: right; white-space: nowrap; }
-  #in .bb { font-size: 16px; justify-content: space-around; border-bottom: 1px solid #000; padding-bottom: 2px; }
-  #in .ke1 { border-bottom: 1px solid #000; padding: 3px 0; }
-  #in .cham { border-bottom: 1px dotted #000; padding: 2px 0; }
-  #in .cham:has(+ .ke1) { border-bottom: 0; padding-bottom: 0; }
-  #in .dam1 { font-weight: 700; }
-  #in .cam { text-align: center; padding-top: 5px; }
+  #in { display: block; }
   @page { margin: 0; }
 }

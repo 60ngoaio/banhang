@@ -1,5 +1,5 @@
 /** Lớp đọc ghi Google Sheet. Mỗi sheet là một bảng, dòng 1 là tên cột. Kiểu cột: s = chữ, n = số, b = 1/0. */
-var COT_DON_ = 'id:s,so:s,ngay:s,taoLuc:s,banId:s,ban:s,khuVuc:s,ghiChu:s,moTa:s,tong:n,giam:n,thanhTien:n,daThu:n,khachDua:n,tienThoi:n,thuLuc:s,dongLuc:s,nguoiTao:s,nguoiThu:s,rev:n,mon:s';
+var COT_DON_ = 'id:s,so:s,ngay:s,taoLuc:s,banId:s,ban:s,khuVuc:s,ghiChu:s,moTa:s,tong:n,giam:n,thanhTien:n,daThu:n,khachDua:n,tienThoi:n,thuLuc:s,dongLuc:s,nguoiTao:s,nguoiThu:s,rev:n,mon:s,hinhThuc:s';
 var LUOC_DO_ = {
   CauHinh:  'khoa:s,giaTri:s',
   DanhMuc:  'id:s,loai:s,ten:s,thuTu:n',
@@ -40,6 +40,13 @@ function sheet_(ten) {
   var sh = SS_.getSheetByName(ten);
   if (!sh) throw loi_('Thiếu sheet "' + ten + '". Chạy lại hàm caiDat để tạo.');
   return sh;
+}
+/** Sheet tạo từ bản cũ thiếu tên cột mới thêm ở cuối: ghi bổ sung vào dòng tiêu đề, dữ liệu giữ nguyên. */
+function buTieuDe_() {
+  ['DonMo', 'HoaDon'].forEach(function (ten) {
+    var sh = sheet_(ten), cot = cot_(ten), n = cot.length, co = sh.getRange(1, 1, 1, n).getValues()[0];
+    cot.forEach(function (c, i) { if (!co[i]) sh.getRange(1, i + 1).setValues([[c.ten]]).setFontWeight('bold'); });
+  });
 }
 function doiDoc_(v, kieu) {
   if (kieu === 'n') { var n = Number(v); return isFinite(n) ? n : 0; }

@@ -37,7 +37,7 @@ function soMoi_() {
 function donMoi_(ban, u) {
   var luc = bayGio_();
   return { id: maMoi_('d'), so: soMoi_(), ngay: luc.slice(0, 10), taoLuc: luc, banId: ban.id, ban: ban.ten, khuVuc: ban.khuVuc,
-    ghiChu: '', giam: 0, daThu: 0, khachDua: 0, tienThoi: 0, thuLuc: '', dongLuc: '', nguoiTao: u.ten, nguoiThu: '', rev: 0, mon: '[]' };
+    ghiChu: '', giam: 0, daThu: 0, khachDua: 0, tienThoi: 0, thuLuc: '', hinhThuc: '', dongLuc: '', nguoiTao: u.ten, nguoiThu: '', rev: 0, mon: '[]' };
 }
 function datBan_(o, ban) { o.banId = ban.id; o.ban = ban.ten; o.khuVuc = ban.khuVuc; }
 function banDung_(id) {
@@ -74,7 +74,7 @@ function soLuong_(v) {
 }
 
 /**
- * Lưu bill. a = { id?, rev?, banId, ghiChu, giam, mon:[{id?, sp, tc, tp, gc, sl}], baoBep?, thu?: {khachDua} }
+ * Lưu bill. a = { id?, rev?, banId, ghiChu, giam, mon:[{id?, sp, tc, tp, gc, sl}], baoBep?, thu?: {khachDua, hinhThuc} }
  * Trả về bill, phiếu pha chế (phần mới so với lần báo trước) và trạng thái mọi bàn.
  */
 function luuDon_(a, u) {
@@ -120,7 +120,7 @@ function luuDon_(a, u) {
   if (!datMon_(o, mon)) throw loi_('Bill chưa có món nào. Muốn bỏ hẳn bill, bạn bấm Hủy bill.');
   if (a.thu) {
     if (mon.some(function (m) { return !m.len && m.sl !== m.bep; })) throw loi_('Bạn bấm Pha chế trước nhé.');
-    thu_(o, a.thu.khachDua, u);
+    thu_(o, a.thu, u);
   }
   luu_(o);
   return { don: donRa_(o), phieu: phieu, ban: xongDon_() };
@@ -135,12 +135,18 @@ function phieuBep_(mon) {
   });
   return ra;
 }
-function thu_(o, khachDua, u) {
-  var dua = tien_(khachDua);
+var CHUYEN_KHOAN_ = 'Chuyển khoản';
+/** Ghi số tiền đã thu. Chuyển khoản, hoặc không nhập tiền khách đưa, thì tính là đưa đủ. */
+function ghiThu_(o, khachDua, hinhThuc) {
+  o.hinhThuc = hinhThuc === CHUYEN_KHOAN_ ? CHUYEN_KHOAN_ : 'Tiền mặt';
+  var dua = o.hinhThuc === CHUYEN_KHOAN_ ? 0 : tien_(khachDua);
   if (dua && dua < o.thanhTien) throw loi_('Khách đưa chưa đủ tiền.');
   o.daThu = o.thanhTien;
   o.khachDua = dua || o.thanhTien;
   o.tienThoi = o.khachDua - o.thanhTien;
+}
+function thu_(o, a, u) {
+  ghiThu_(o, a.khachDua, a.hinhThuc);
   o.thuLuc = bayGio_();
   o.nguoiThu = u.ten;
   congLuotBan_(monCua_(o));

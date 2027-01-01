@@ -41,7 +41,7 @@ function timHoaDon_(id, rev) {
   if (Number(rev) !== o.rev) throw loi_('Hóa đơn vừa được sửa ở máy khác. Bạn tải lại danh sách.', 'CU');
   return { o: o, bang: bang };
 }
-/** Quản lý sửa số lượng, giảm giá, tiền khách đưa. a.mon = [{id, sl}] */
+/** Quản lý sửa số lượng, giảm giá, tiền khách đưa, hình thức thanh toán. a.mon = [{id, sl}] */
 function suaHoaDon_(a, u) {
   var t = timHoaDon_(a.id, a.rev), o = t.o, truoc = o.thanhTien + 'đ: ' + o.moTa, sl = {};
   (a.mon || []).forEach(function (x) { sl[x.id] = soLuong_(x.sl); });
@@ -50,13 +50,7 @@ function suaHoaDon_(a, u) {
   mon = mon.filter(function (m) { return m.sl > 0 || (!o.thuLuc && m.bep > 0 && !m.len); });
   o.giam = tien_(a.giam);
   if (!datMon_(o, mon)) throw loi_('Hóa đơn phải còn ít nhất một món. Muốn bỏ hẳn, bạn dùng Xóa.');
-  if (o.thuLuc) {
-    var dua = tien_(a.khachDua) || o.thanhTien;
-    if (dua < o.thanhTien) throw loi_('Khách đưa chưa đủ tiền.');
-    o.daThu = o.thanhTien;
-    o.khachDua = dua;
-    o.tienThoi = dua - o.thanhTien;
-  }
+  if (o.thuLuc) ghiThu_(o, a.khachDua, a.hinhThuc === undefined ? o.hinhThuc : a.hinhThuc);
   o.rev++;
   sua_(t.bang, o);
   ghiNhatKy_(u, 'Sửa hóa đơn', 'HĐ ' + o.so + ' ngày ' + o.ngay + ' | trước: ' + truoc + ' | sau: ' + o.thanhTien + 'đ: ' + o.moTa);
