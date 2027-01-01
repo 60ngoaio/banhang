@@ -13,7 +13,7 @@ const phuMon = m => [m.tc, ...(m.tp || [])].filter(Boolean).join(', ') + (m.gc ?
 VE.ban = () => {
   const cho = S.don.flatMap(o => chuaLen(o).map(m => ({ o, m }))).sort((a, b) => (a.o.ngay + a.m.luc < b.o.ngay + b.m.luc ? -1 : 1));
   const khu = dsDm('khuvuc').filter(k => !S.kv || k === S.kv);
-  $('main').innerHTML = `<div class="tabs"><button data-a="xem" data-k="xemban" aria-pressed="${S.xem === 'xemban'}">Bàn</button><button data-a="xem" data-k="xemcho" aria-pressed="${S.xem === 'xemcho'}">Chờ phục vụ (${cho.length})</button></div>
+  $('main').innerHTML = `<h1 class="an1">Trang chủ</h1><div class="tabs"><button data-a="xem" data-k="xemban" aria-pressed="${S.xem === 'xemban'}">Bàn</button><button data-a="xem" data-k="xemcho" aria-pressed="${S.xem === 'xemcho'}">Chờ phục vụ (${cho.length})</button></div>
     <div class="quay ${S.xem}"><section class="bang bangban" aria-label="Sơ đồ bàn"><header class="dauthe"><button class="nut" data-a="taoDon">${i('them')}Tạo đơn mới</button><select data-n="khu" aria-label="Khu vực">${luaChon([['', 'Toàn quán'], ...dsDm('khuvuc')], S.kv)}</select></header>${khu.map(veKhu).join('') || '<div class="cho">Chưa có khu vực nào.</div>'}</section>
     <section class="bang hangcho" aria-label="Chờ phục vụ"><header class="dauthe"><h2>Chờ phục vụ</h2><button class="vuong v5" data-a="chuong" aria-pressed="${coChuong()}" aria-label="Chuông báo món mới" title="${coChuong() ? 'Đang bật chuông báo món mới' : 'Đang tắt chuông báo món mới'}"><span style="display:grid;opacity:${coChuong() ? 1 : .35}">${i('chuong')}</span></button></header>
     ${cho.length ? `<div class="ds1">${cho.map(veCho).join('')}</div>` : '<p class="rong">Mọi món đã lên đủ.</p>'}</section></div>`;
@@ -32,26 +32,26 @@ function veBan(b) {
   const no = chuaThu(ds), cl = ds.reduce((s, o) => s + chuaLen(o).length, 0), vao = ds.map(o => o.taoLuc).sort()[0], daThu = ds.filter(o => o.thuLuc).reduce((s, o) => s + o.daThu, 0);
   return `<article class="ban${no ? '' : ' du'}"><button class="mo" data-a="moBan" data-id="${id}" title="Đã ngồi ${daNgoi(vao)}">${soBan(b.ten)}<span class="vaoluc">Giờ vào: <em class="so">${gio(vao)}</em></span>
     <span class="nhan${cl ? ' cho1' : ''}">${cl ? 'Chưa lên món' : 'Đã lên món'}</span>${no ? `<span class="nhan no" title="${tien(no.thanhTien)}đ">Chưa thanh toán</span>` : ''}${daThu || !no ? `<span class="nhan" title="${tien(daThu)}đ">Đã thanh toán</span>` : ''}</button>
-    <nav aria-label="Thao tác bàn ${esc(b.ten)}">${[['traBan', 've', 'v1', 'Trả bàn'], ['chuyenBan', 'doi', 'v2', 'Chuyển bàn'], ['gopBan', 'gop', 'v3', 'Gộp bàn']].map(([a, h, m, n]) => `<button class="vuong ${m}" data-a="${a}" data-id="${id}" aria-label="${n}" title="${n}">${i(h)}</button>`).join('')}</nav></article>`;
+    <nav aria-label="Thao tác ${esc(chuBan(b.ten))}">${[['traBan', 've', 'v1', 'Trả bàn'], ['chuyenBan', 'doi', 'v2', 'Chuyển bàn'], ['gopBan', 'gop', 'v3', 'Gộp bàn']].map(([a, h, m, n]) => `<button class="vuong ${m}" data-a="${a}" data-id="${id}" aria-label="${n}" title="${n}">${i(h)}</button>`).join('')}</nav></article>`;
 }
 const veCho = ({ o, m }) => `<div class="mon"><div>${anhTron(m.sp, m.ten)}<span class="luc so">${esc(m.luc)}</span></div>
   <div><div class="hd">Hóa đơn: ${esc(o.so)}</div><div class="ten">${esc(m.ten)}</div>${phuMon(m) ? `<div class="nho nhat">${esc(phuMon(m))}</div>` : ''}<div class="sl so">${m.sl} <i>${esc(m.dvt)}</i></div>${m.bep < m.sl ? '<div class="nho" style="color:var(--do)">Chưa báo pha chế</div>' : ''}</div>
-  <div><div class="taiban"><i>Bàn</i> ${esc(o.ban)}</div><div class="viec"><button class="vuong v1" data-a="lenMon" data-id="${esc(o.id)}" data-m="${esc(m.id)}" aria-label="Đã lên món" title="Đã lên món">${i('ly')}</button><button class="vuong v5" data-a="inMon" data-id="${esc(o.id)}" data-m="${esc(m.id)}" aria-label="In phiếu pha chế" title="In phiếu pha chế">${i('in')}</button><button class="vuong v4" data-a="moBill" data-id="${esc(o.id)}" aria-label="Mở hóa đơn để thanh toán" title="Thanh toán">${i('bill')}</button></div></div></div>`;
+  <div><div class="taiban${o.ban.length > 4 ? ' dai' : ''}">${coBan(o.ban) ? '' : '<i>Bàn</i> '}${esc(o.ban)}</div><div class="viec"><button class="vuong v1" data-a="lenMon" data-id="${esc(o.id)}" data-m="${esc(m.id)}" aria-label="Đã lên món" title="Đã lên món">${i('ly')}</button><button class="vuong v5" data-a="inMon" data-id="${esc(o.id)}" data-m="${esc(m.id)}" aria-label="In phiếu pha chế" title="In phiếu pha chế">${i('in')}</button><button class="vuong v4" data-a="moBill" data-id="${esc(o.id)}" aria-label="Mở hóa đơn để thanh toán" title="Thanh toán">${i('bill')}</button></div></div></div>`;
 
 N.khu = v => { S.kv = v; VE.ban(); };
 H.xem = d => { S.xem = d.k; VE.ban(); };
 const tenBan = id => S.dm.dsBan.find(b => b.id === id)?.ten || '';
 async function thaoTac(fn, a, loiNhan) {
   const r = await lam(() => goi(fn, a));
-  if (r) { nhanDon(r); if (S.trang === 'ban') VE.ban(); if (loiNhan) bao(loiNhan); }
+  if (r) { nhanDon(r); if (S.trang === 'ban') giuCho(VE.ban); if (loiNhan) bao(loiNhan); }
   return r;
 }
 H.lenMon = d => thaoTac('lenMon', { id: d.id, monId: d.m, len: 1 });
 H.traBan = async d => {
   const ds = donCua(d.id), ten = tenBan(d.id), cl = ds.reduce((s, o) => s + chuaLen(o).length, 0);
-  if (chuaThu(ds)) return bao(`Bàn ${ten} chưa thanh toán nên chưa trả bàn được.`, 1);
-  if (cl && !await hoi(`Bàn ${ten} còn ${cl} món chưa lên`, 'Vẫn trả bàn', '<p class="nhat">Trả bàn thì các món này sẽ không còn ở mục Chờ phục vụ.</p>')) return;
-  thaoTac('traBan', { banId: d.id, chac: cl ? 1 : 0 }, `Đã trả bàn ${ten}`);
+  if (chuaThu(ds)) return bao(`${chuBan(ten, 'Bàn')} chưa thanh toán nên chưa trả bàn được.`, 1);
+  if (cl && !await hoi(`${chuBan(ten, 'Bàn')} còn ${cl} món chưa lên`, 'Vẫn trả bàn', '<p class="nhat">Trả bàn thì các món này sẽ không còn ở mục Chờ phục vụ.</p>')) return;
+  thaoTac('traBan', { banId: d.id, chac: cl ? 1 : 0 }, `Đã trả ${chuBan(ten)}`);
 };
 /** Hộp chọn bàn, gom theo khu. loc(ban) quyết định bàn nào được chọn. */
 function chonBan(tieuDe, loc, khiRong, them = '') {
@@ -64,14 +64,14 @@ function chonBan(tieuDe, loc, khiRong, them = '') {
   });
 }
 H.chuyenBan = async d => {
-  const c = await chonBan(`Chuyển bàn ${tenBan(d.id)} sang bàn trống`, b => !donCua(b.id).length, 'Hiện không còn bàn trống.');
-  if (c) thaoTac('chuyenBan', { banId: d.id, sangId: c.id }, `Đã chuyển sang bàn ${tenBan(c.id)}`);
+  const c = await chonBan(`Chuyển ${chuBan(tenBan(d.id))} sang bàn trống`, b => !donCua(b.id).length, 'Hiện không còn bàn trống.');
+  if (c) thaoTac('chuyenBan', { banId: d.id, sangId: c.id }, `Đã chuyển sang ${chuBan(tenBan(c.id))}`);
 };
 H.gopBan = async d => {
-  const c = await chonBan(`Gộp bàn ${tenBan(d.id)} vào bàn đang có khách`, b => b.id !== d.id && donCua(b.id).length, 'Chưa có bàn nào khác đang có khách.');
+  const c = await chonBan(`Gộp ${chuBan(tenBan(d.id))} vào bàn đang có khách`, b => b.id !== d.id && donCua(b.id).length, 'Chưa có bàn nào khác đang có khách.');
   if (!c) return;
   const hai = chuaThu(donCua(d.id)) && chuaThu(donCua(c.id));
-  if (await hoi(`Gộp bàn ${tenBan(d.id)} vào bàn ${tenBan(c.id)}?`, 'Gộp bàn', `<p>${hai ? 'Hai bàn đều chưa thanh toán nên sẽ nhập thành một hóa đơn.' : 'Có bàn đã thanh toán rồi, nên hóa đơn của mỗi bàn được giữ nguyên.'}</p>`)) thaoTac('gopBan', { banId: d.id, sangId: c.id }, `Đã gộp vào bàn ${tenBan(c.id)}`);
+  if (await hoi(`Gộp ${chuBan(tenBan(d.id))} vào ${chuBan(tenBan(c.id))}?`, 'Gộp bàn', `<p>${hai ? 'Hai bàn đều chưa thanh toán nên sẽ nhập thành một hóa đơn.' : 'Có bàn đã thanh toán rồi, nên hóa đơn của mỗi bàn được giữ nguyên.'}</p>`)) thaoTac('gopBan', { banId: d.id, sangId: c.id }, `Đã gộp vào ${chuBan(tenBan(c.id))}`);
 };
 
 // ---------- chuông báo món mới ----------
@@ -103,30 +103,37 @@ H.moBan = d => {
 H.taoDon = () => moGoi('', null);
 H.moBill = d => { const o = S.don.find(x => x.id === d.id); if (!o) return; if (o.thuLuc) daThanhToan(o); else moGoi(o.banId, o); };
 function daThanhToan(o) {
-  const d = hop('Hóa đơn đã được thanh toán', `<p class="nhat">Hóa đơn ${esc(o.so)}, bàn ${esc(o.ban)}: <b class="so">${tien(o.thanhTien)}đ</b></p>`, `<button type="button" class="nut chinh" data-dong>OK</button><button type="button" class="nut" data-in>${i('in')}In lại bill</button>`, { lop: 'giua' });
+  const d = hop('Hóa đơn đã được thanh toán', `<p class="nhat">Hóa đơn ${esc(o.so)}, ${esc(chuBan(o.ban))}: <b class="so">${tien(o.thanhTien)}đ</b></p>`, `<button type="button" class="nut chinh" data-dong>OK</button><button type="button" class="nut" data-in>${i('in')}In lại bill</button>`, { lop: 'giua' });
   $('[data-in]', d).onclick = () => { d.close(); inGiay([giayBill(o)]); };
 }
+/** Hiện cửa sổ Đặt món và khóa trang phía sau, để bàn phím và trình đọc màn hình không đi lạc ra ngoài. */
+function hienGoi() { $('#goi').hidden = false; document.documentElement.classList.add('khoa'); $('#app').inert = true; }
+function anGoi() { $('#goi').hidden = true; document.documentElement.classList.remove('khoa'); $('#app').inert = false; }
+function boGoi() { G = null; anGoi(); $('#goi').innerHTML = ''; }
+let veChoGoi = () => {};
 function moGoi(banId, o) {
+  if (!G) veChoGoi = nhoCho();
   G = { banId, id: o?.id, rev: o?.rev, so: o?.so, dong: [], ghiChu: o?.ghiChu || '', giam: o?.giam || 0, dua: 0, nhom: '', tim: '', sua: false };
   if (o) G.dong = monCon(o).map(m => ({ ...m }));
-  const g = $('#goi'); g.hidden = false; document.documentElement.classList.add('khoa');
-  g.innerHTML = `<div class="datmon" role="dialog" aria-modal="true" aria-label="Đặt món"><header class="dauhop"><h2 class="chu">Đặt món</h2><button class="dong1" data-a="dongGoi" aria-label="Đóng">${i('x')}</button></header>
+  const g = $('#goi'); hienGoi();
+  g.innerHTML = `<div class="datmon" role="dialog" aria-modal="true" aria-label="Đặt món" tabindex="-1"><div class="dauhop"><h2 class="chu">Đặt món</h2><button class="dong1" data-a="dongGoi" aria-label="Đóng">${i('x')}</button></div>
     <div class="haiben"><div><section class="o1" id="p1"><label class="o">Chọn bàn<span id="obanGoi" style="display:block;margin-top:6px"></span></label><label class="o">Ghi chú<textarea rows="1" data-n="ghiChu" maxlength="200">${esc(G.ghiChu)}</textarea></label></section>
       <section class="o2" id="p2"><div class="daumon"><div class="mot"><h3 class="chu">2) Chọn món</h3><label class="gat"><input type="checkbox" data-n="batAnh"${nho.lay('sq_anh') === '0' ? '' : ' checked'}>Hiển thị ảnh</label><label class="o">Sắp xếp<select data-n="sapMon">${luaChon([['ban', 'Lượt bán'], ['ten', 'Tên A-Z'], ['re', 'Giá bán']], nho.lay('sq_sap') || 'ban')}</select></label></div>
         <div class="hai2"><select data-n="nhomMon" aria-label="Nhóm món">${luaChon([['', 'Tất cả'], ...dsDm('nhom')], '')}</select><input type="search" id="timmon" data-n="timMon" placeholder="Tìm món" aria-label="Tìm món"></div></div><div class="ds"></div></section></div>
       <section class="bill" id="p3" aria-label="Hóa đơn"></section></div></div>
-    <nav class="nhay" aria-label="Đi tới phần">${['Chọn bàn', 'Chọn món', 'Hóa đơn'].map((x, k) => `<button data-a="nhay" data-k="${k + 1}" aria-label="${x}" title="${x}">${k + 1}</button>`).join('')}</nav><button class="nut chinh xembill" data-a="nhay" data-k="3"></button>`;
-  veDsMon(); veBill(); g.scrollTop = 0;
+    <nav class="nhay" aria-label="Đi tới phần">${['Chọn bàn', 'Chọn món', 'Hóa đơn'].map((x, k) => `<button data-a="nhay" data-k="${k + 1}" aria-label="${k + 1}. ${x}" title="${x}">${k + 1}</button>`).join('')}</nav><button class="nut chinh xembill" data-a="nhay" data-k="3"></button>`;
+  veDsMon(); veBill(); g.scrollTop = 0; $('.datmon').focus({ preventScroll: true });
   // Trên điện thoại, thanh "Xem hóa đơn" ẩn đi khi hóa đơn đã nằm trên màn hình.
   new IntersectionObserver(([e]) => $('.xembill')?.classList.toggle('an', e.isIntersecting), { root: g, rootMargin: '0px 0px -45% 0px' }).observe($('#p3'));
   if (o && matchMedia('(max-width:991px)').matches) $('#p3').scrollIntoView();
 }
-function dongGoi() { G = null; $('#goi').hidden = true; $('#goi').innerHTML = ''; document.documentElement.classList.remove('khoa'); if (S.trang === 'ban') VE.ban(); }
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && G && !$('dialog[open]')) H.dongGoi(); });
+function dongGoi() { boGoi(); if (S.trang === 'ban') VE.ban(); veChoGoi(); }
+// preventDefault: nếu không, chính phím Esc này đóng luôn hộp hỏi "Bỏ các món chưa lưu?" vừa mở
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && G && !$('#goi').hidden && !$('dialog[open]')) { e.preventDefault(); H.dongGoi(); } });
 H.dongGoi = async () => { if (!G.sua || await hoi('Bỏ các món chưa lưu?', 'Bỏ', '<p class="nhat">Những thay đổi chưa bấm Pha chế, In bill hoặc Thanh toán sẽ mất.</p>')) dongGoi(); };
 N.batAnh = v => { nho.dat('sq_anh', v ? '1' : '0'); veDsMon(); };
 N.nhomMon = v => { G.nhom = v; veDsMon(); };
-H.nhay = d => $('#p' + d.k).scrollIntoView({ behavior: 'smooth' });
+H.nhay = d => $('#p' + d.k).scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 N.timMon = v => { G.tim = v; veDsMon(); };
 N.sapMon = v => { nho.dat('sq_sap', v); veDsMon(); };
 function veDsMon() {
@@ -150,7 +157,7 @@ function themDong(x) {
   if (co) co.sl++; else G.dong.push({ ...x, ten: s.ten, dvt: s.dvt, gia: s.giaBan, bep: 0, len: 0 });
   doiBill();
 }
-function doiBill() { G.sua = true; veBill(); veDsMon(); }
+function doiBill() { G.sua = true; giuCho(() => { veBill(); veDsMon(); }); }
 H.sl = d => {
   const m = G.dong[d.k], moi = m.sl + Number(d.d);
   if (m.len && d.d > 0) return themDong({ sp: m.sp, tc: m.tc, tp: m.tp, gc: m.gc, sl: 1 });
@@ -198,7 +205,7 @@ async function luuBill(them = {}) {
   if (!r) return;
   nhanDon(r.ban);
   Object.assign(G, { id: r.don.id, rev: r.don.rev, so: r.don.so, giam: r.don.giam, dong: monCon(r.don).map(m => ({ ...m })), sua: false });
-  veBill(); veDsMon();
+  giuCho(() => { veBill(); veDsMon(); });
   return r;
 }
 H.phaChe = async () => {
@@ -212,7 +219,7 @@ H.thanhToan = () => {
   const t = tongBill(), cb = chuaBao();
   if (!G.banId || !G.dong.length) return void luuBill();
   if (G.dua && G.dua < t.can) return bao('Khách đưa chưa đủ tiền.', 1);
-  const d = hop(`Thanh toán bàn ${tenBan(G.banId)}`, `<div class="tong lon" style="border:0"><span>Thành tiền</span><span class="so">${tien(t.can)}</span></div>${G.dua ? `<div class="tong"><span>Khách đưa</span><b class="so">${tien(G.dua)}</b></div><div class="tong"><span>Tiền thối lại</span><b class="so">${tien(G.dua - t.can)}</b></div>` : ''}${cb ? `<p class="nhat" style="margin-top:12px">Còn ${cb} món chưa báo pha chế, app sẽ báo luôn.</p>` : ''}`,
+  const d = hop(`Thanh toán ${chuBan(tenBan(G.banId))}`, `<div class="tong lon" style="border:0"><span>Thành tiền</span><span class="so">${tien(t.can)}</span></div>${G.dua ? `<div class="tong"><span>Khách đưa</span><b class="so">${tien(G.dua)}</b></div><div class="tong"><span>Tiền thối lại</span><b class="so">${tien(G.dua - t.can)}</b></div>` : ''}${cb ? `<p class="nhat" style="margin-top:12px">Còn ${cb} món chưa báo pha chế, app sẽ báo luôn.</p>` : ''}`,
     '<button type="button" class="nut chinh" data-t="1">Thanh toán và in bill</button><button type="button" class="nut" data-t="0">Chỉ thanh toán</button>', { lop: 'hep' });
   $$('[data-t]', d).forEach(b => b.onclick = async () => {
     d.close();
@@ -231,7 +238,7 @@ H.chuyenMon = async d => {
   const c = await chonBan(`Chuyển ${m.ten} sang bàn khác`, b => b.id !== G.banId && chuaThu(donCua(b.id)), 'Chỉ chuyển được sang bàn đang có khách và chưa thanh toán. Hiện chưa có bàn nào như vậy.',
     m.sl > 1 ? `<div style="max-width:160px;margin-bottom:14px">${oChon('Số lượng chuyển', 'sl', Array.from({ length: m.sl }, (_, k) => m.sl - k), m.sl)}</div>` : '');
   if (!c) return;
-  const idBill = G.id, r = await thaoTac('chuyenMon', { id: G.id, rev: G.rev, monId: m.id, sangId: c.id, sl: Number(c.form.sl || 1) }, `Đã chuyển sang bàn ${tenBan(c.id)}`);
+  const idBill = G.id, r = await thaoTac('chuyenMon', { id: G.id, rev: G.rev, monId: m.id, sangId: c.id, sl: Number(c.form.sl || 1) }, `Đã chuyển sang ${chuBan(tenBan(c.id))}`);
   if (!r) return;
   const o = S.don.find(x => x.id === idBill);
   if (o) moGoi(o.banId, o); else dongGoi();

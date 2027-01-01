@@ -6,6 +6,8 @@ const tien = n => Math.round(n || 0).toLocaleString('vi-VN');
 const soTien = s => Number(String(s ?? '').replace(/\D/g, '')) || 0;
 const ngayVn = s => s ? s.slice(0, 10).split('-').reverse().join('/') : '';
 const gio = s => (s || '').slice(11, 16);
+/** "bàn 3", nhưng bàn đã đặt tên sẵn là "Bàn ngoài hiên" thì giữ nguyên, không thành "bàn Bàn ngoài hiên". */
+const coBan = ten => /^bàn /i.test(String(ten).normalize('NFC')), chuBan = (ten, dau = 'bàn') => coBan(ten) ? ten : dau + ' ' + ten;
 const khongDau = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase();
 const congNgay = (s, n) => { const d = new Date(s + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const nho = { lay(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, dat(k, v) { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) { /* trình duyệt chặn lưu: bỏ qua */ } } };
@@ -35,35 +37,61 @@ let dangLuu = 0;
 function goi(fn, args) {
   return new Promise((xong, hong) => {
     const nhan = s => {
-      const r = JSON.parse(s);
+      let r; try { r = JSON.parse(s); } catch (e) { return hong(new Error('Máy chủ trả lời không đọc được, bạn thử lại nhé.')); }
+      baoMang(1);
       if (r.ok) return xong(r.data);
       const e = new Error(r.error); e.code = r.code;
       if (r.code === 'DANG_NHAP') { S.token = ''; nho.dat('sq_token', null); veDangNhap(r.error); }
       hong(e);
     };
-    google.script.run.withSuccessHandler(nhan).withFailureHandler(() => hong(new Error('Mất kết nối, bạn kiểm tra mạng rồi thử lại.'))).api(JSON.stringify({ fn, args, token: S.token }));
+    google.script.run.withSuccessHandler(nhan).withFailureHandler(() => { baoMang(0); hong(new Error('Mất kết nối, bạn kiểm tra mạng rồi thử lại.')); }).api(JSON.stringify({ fn, args, token: S.token }));
   });
 }
+/** Dải báo mất mạng trên cùng màn hình: số bàn, số món đang xem có thể đã cũ. Một lần rớt thoáng qua thì chưa báo. */
+let hutMang = 0, mangLuc = '';
+function baoMang(duoc) {
+  if (duoc) { hutMang = 0; mangLuc = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }); } else hutMang++;
+  const mat = S.toi && (hutMang > 1 || (hutMang && !navigator.onLine)), o = $('#mang');
+  if (o.hidden === !mat) return;
+  o.hidden = !mat; o.textContent = mat ? `Mất kết nối. Số liệu lúc ${mangLuc}, đang thử lại…` : '';
+  document.documentElement.classList.toggle('matmang', !!mat);
+}
+/** Khung thay cho chữ "Đang tải…" khi tải hỏng. viec = tên hành động trong H để thử lại. */
+const theLoi = (e, viec) => `<div class="cho loitai" role="alert"><p>${esc(e.message)}</p><button type="button" class="nut chinh" data-a="${viec}">${i('moi')}Thử lại</button></div>`;
 /** Chạy một việc có ghi dữ liệu: chặn bấm đúp, hiện thanh chờ và báo lỗi. Trả về undefined nếu hỏng. */
 async function lam(viec) {
   if (dangLuu) return;
-  dangLuu = 1; $('#ban').hidden = false;
-  try { return await viec(); } catch (e) { bao(e.message, 1); if (e.code === 'CU') dongBo(1); } finally { dangLuu = 0; $('#ban').hidden = true; }
+  dangLuu = 1; $('#ban').hidden = false; document.documentElement.classList.add('dangluu');
+  try { return await viec(); } catch (e) { bao(e.message, 1); if (e.code === 'CU') dongBo(1); } finally { dangLuu = 0; $('#ban').hidden = true; document.documentElement.classList.remove('dangluu'); }
 }
 function bao(s, hong) {
-  const d = document.createElement('div'); d.textContent = s; if (hong) d.className = 'hong';
+  const d = document.createElement('div'); d.textContent = s; if (hong) { d.className = 'hong'; d.setAttribute('role', 'alert'); }
   // hộp thoại đang mở nằm trên mọi lớp khác nên thông báo phải đặt vào trong nó
   ($$('dialog[open]').at(-1) || document.body).append($('#bao')); $('#bao').append(d);
   setTimeout(() => d.remove(), hong ? 6000 : 2600);
 }
 
+// ---------- con trỏ bàn phím ----------
+/** Ghi nhớ nút đang đứng theo tên và dữ liệu của nó, để tìm lại được sau khi màn hình vẽ mới. */
+function nhoCho() {
+  const e = document.activeElement; if (!e || e === document.body) return () => {};
+  const d = Object.entries(e.dataset).filter(([k]) => k !== 'ngay').map(([k, v]) => `[data-${k}="${CSS.escape(v)}"]`).join(''), chon = e.id ? '#' + CSS.escape(e.id) : d && e.tagName + d;
+  return () => { if (!e.isConnected && chon && (!document.activeElement || document.activeElement === document.body)) $$(chon).find(x => x.offsetParent)?.focus({ preventScroll: true }); };
+}
+/** Vẽ lại một phần màn hình mà con trỏ vẫn ở đúng nút cũ. */
+function giuCho(ve) { const ve2 = nhoCho(), r = ve(); ve2(); return r; }
+
 // ---------- hộp thoại ----------
 function hop(tieuDe, ruot, nut = '', { lop = '', luu } = {}) {
-  const d = document.createElement('dialog'), giua = lop === 'giua'; d.className = lop;
-  d.innerHTML = `<form novalidate>${giua ? '' : `<header class="dauhop"><h2>${esc(tieuDe)}</h2><button type="button" class="dong1" data-dong aria-label="Đóng">${i('x')}</button></header>`}<div class="ruot">${giua ? `<div class="vong" aria-hidden="true">${nut.includes('data-co') ? '?' : 'i'}</div><h2>${esc(tieuDe)}</h2>` : ''}${ruot}</div>${nut ? `<footer>${nut}</footer>` : ''}</form>`;
+  const d = document.createElement('dialog'), giua = lop === 'giua', veCho = nhoCho(); d.className = lop; d.setAttribute('aria-label', tieuDe);
+  let tuNen = false, daNhap = false;
+  d.innerHTML = `<form novalidate>${giua ? '' : `<div class="dauhop"><h2>${esc(tieuDe)}</h2><button type="button" class="dong1" data-dong aria-label="Đóng">${i('x')}</button></div>`}<div class="ruot">${giua ? `<div class="vong" aria-hidden="true">${nut.includes('data-co') ? '?' : 'i'}</div><h2>${esc(tieuDe)}</h2>` : ''}${ruot}</div>${nut ? `<footer>${nut}</footer>` : ''}</form>`;
   document.body.append(d);
-  d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-dong]')) d.close(); });
-  d.addEventListener('close', () => { document.body.append($('#bao')); d.remove(); });
+  // Bấm ra nền thì đóng, trừ khi đang nhập dở hoặc chỉ là bôi đen chữ rồi kéo lố ra ngoài.
+  d.addEventListener('pointerdown', e => { tuNen = e.target === d; });
+  d.addEventListener('input', () => { daNhap = true; });
+  d.addEventListener('click', e => { if (e.target.closest('[data-dong]') || (e.target === d && tuNen && !daNhap)) d.close(); });
+  d.addEventListener('close', () => { document.body.append($('#bao')); d.remove(); veCho(); });
   if (luu) d.addEventListener('submit', async () => { if (await lam(async () => { await luu(docForm(d), d); return 1; })) d.close(); });
   d.showModal();
   return d;
@@ -93,20 +121,25 @@ const nutLuu = (them = '') => `<button class="nut chinh">Lưu</button>${them}`;
 
 // ---------- sự kiện: data-a = tên hành động trong H, data-n = việc khi gõ/chọn ----------
 const H = {}, N = {};
-document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) H[b.dataset.a](b.dataset, b, e); });
+document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) giuCho(() => { H[b.dataset.a](b.dataset, b, e); }); });
 document.addEventListener('submit', e => e.preventDefault());
 document.addEventListener('input', e => {
   if (e.target.type === 'date') e.target.dataset.ngay = ngayVn(e.target.value);
   const t = e.target;
-  if (t.classList.contains('tien')) { const v = soTien(t.value); t.value = v ? tien(v) : ''; }
-  if (t.dataset.n) N[t.dataset.n](t.type === 'checkbox' ? t.checked : t.value, t.dataset, t);
+  if (t.classList.contains('tien')) {
+    // thêm dấu chấm ngăn nghìn mà con trỏ vẫn đứng sau đúng chữ số vừa gõ
+    const sau = t.value.slice(t.selectionStart).replace(/\D/g, '').length, v = soTien(t.value); t.value = v ? tien(v) : '';
+    let p = t.value.length; for (let n = sau; n > 0 && p > 0;) if (/\d/.test(t.value[--p])) n--;
+    if (t === document.activeElement) t.setSelectionRange(p, p);
+  }
+  if (t.dataset.n) giuCho(() => { N[t.dataset.n](t.type === 'checkbox' ? t.checked : t.value, t.dataset, t); });
 });
 document.addEventListener('focusin', e => { if (e.target.classList.contains('tien')) e.target.select(); });
 
 // ---------- đăng nhập ----------
 function veDangNhap(loi = '') {
-  $$('dialog[open]').forEach(d => d.close()); $('#goi').hidden = true; document.documentElement.classList.remove('khoa'); S.toi = null;
-  $('#app').innerHTML = `<div class="vao"><form id="fvao"><div class="hang" style="flex-wrap:nowrap;gap:16px"><img src="${LOGO}" alt="Ngoại Ô café" width="84" height="84"><div><h1>Sổ Quầy</h1><p class="nhat">Đăng nhập để mở quầy</p></div></div>
+  $$('dialog[open]').forEach(d => d.close()); anGoi(); S.toi = null; baoMang(1);
+  $('#app').innerHTML = `<div class="vao" role="main"><form id="fvao"><div class="hang" style="flex-wrap:nowrap;gap:16px"><img src="${LOGO}" alt="Ngoại Ô café" width="84" height="84"><div><h1>Sổ Quầy</h1><p class="nhat">Đăng nhập để mở quầy</p></div></div>
     ${oNhap('Tên đăng nhập', 'tenDN', '', 'autocomplete="username" autocapitalize="none" id="tenDN"')}
     <label class="o">Mật khẩu<input name="matKhau" type="password" autocomplete="current-password" id="matKhau"></label>
     <p class="loi" role="alert" ${loi ? '' : 'hidden'}>${esc(loi)}</p><button class="nut chinh">Đăng nhập</button></form></div>`;
@@ -121,7 +154,15 @@ async function khoiDong() {
   S.toi = d.toi; S.homNay = d.homNay; S.trang = 'ban'; S.daThay = null;
   nhanDm(d.dm); nhanDon(d.ban); veKhung();
   goi('anhMon').then(a => { S.anh = a; if (G) veDsMon(); }).catch(() => {});
+  // phiên hết hạn giữa lúc gọi món: đăng nhập lại xong thì mở lại đúng bill còn dở
+  if (G && G.sua) hienGoi(); else boGoi();
 }
+/** Mở app khi đã đăng nhập từ trước. Mất mạng thì cho thử lại, không bắt đăng nhập lại. */
+async function moApp() {
+  $('#app').innerHTML = '<div class="cho">Đang mở Sổ Quầy…</div>';
+  try { await khoiDong(); } catch (e) { if (e.code !== 'DANG_NHAP') $('#app').innerHTML = theLoi(e, 'moApp'); }
+}
+H.moApp = moApp;
 function nhanDm(dm) { S.dm = dm; S.cv = dm.cv; }
 function nhanDon(b) { S.bv = b.bv; S.don = b.don; baoChuong(); }
 const laQl = () => S.toi.vaiTro === 'quanly';
@@ -160,11 +201,12 @@ async function dongBo(ep) {
     S.homNay = d.homNay;
     if (d.ban) nhanDon(d.ban);
     if (d.dmMoi) { const k = await goi('khoiDong'); S.toi = k.toi; nhanDm(k.dm); goi('anhMon').then(a => { S.anh = a; }).catch(() => {}); }
-    if (S.trang === 'ban' && (d.ban || d.dmMoi)) VE.ban();
+    if (S.trang === 'ban' && (d.ban || d.dmMoi)) giuCho(VE.ban);
   } catch (e) { /* mất mạng tạm thời: lần sau thử lại */ }
 }
 setInterval(dongBo, 8000);
 document.addEventListener('visibilitychange', () => dongBo());
+addEventListener('online', () => dongBo()); addEventListener('offline', () => { if (S.toi) baoMang(0); });
 
 // ---------- bảng có "Hiển thị n mục", ô tìm kiếm và số trang ----------
 // BANG[khóa] = { tt: { p, moi, tim }, ve() }; ve chỉ vẽ lại phần bảng, không vẽ lại ô tìm kiếm.
