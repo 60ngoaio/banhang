@@ -90,10 +90,21 @@ function main() {
     console.log(tin);
     if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, tin + '\n');
     if (kq.versionNumber >= 180) console.log(`::warning::Đã tới phiên bản ${kq.versionNumber}. Apps Script chỉ giữ 200 phiên bản mỗi dự án, nên xóa bớt bản cũ ở Lịch sử dự án.`);
+    return ids[0];
   } finally { fs.rmSync(tam, { recursive: true, force: true }); }
 }
+/** Gọi thử link app vừa cập nhật như phần mềm in sẽ gọi. Hỏng thì chỉ nhắc, vì bán hàng vẫn chạy bình thường. */
+async function thuLink(id) {
+  const link = `https://script.google.com/macros/s/${id}/exec`, hong = [];
+  for (const [ten, them, dung] of [['tải bộ cài', {}, s => s.startsWith('Write-Host')], ['hỏi việc in', { method: 'POST', body: '{"viec":"thu"}' }, s => JSON.parse(s).loi === 'Không có chức năng này.']]) {
+    const t = Date.now();
+    try { const s = await (await fetch(link + (them.method ? '' : '?caidat=thu'), { ...them, signal: AbortSignal.timeout(40000) })).text(); if (!dung(s)) throw new Error('trả lời lạ: ' + (s.match(/<title>([^<]*)/) || [, s])[1].slice(0, 80)); console.log(`Thử ${ten}: đạt, ${Date.now() - t} ms`); }
+    catch (e) { hong.push(`${ten} (${e.message})`); }
+  }
+  if (hong.length) console.log('::warning::Link app chưa trả lời phần mềm in: ' + hong.join('; '));
+}
 module.exports = { maDuAn, docDangNhap, duocGhiDe, chonTrienKhai, ganLink };
-if (require.main === module) try { main(); } catch (e) {
+if (require.main === module) try { const id = main(); if (id) thuLink(id); } catch (e) {
   console.error(process.env.GITHUB_ACTIONS ? '::error::' + e.message.replace(/%/g, '%25').replace(/\r?\n/g, '%0A') : e.message);
   process.exit(1);
 }

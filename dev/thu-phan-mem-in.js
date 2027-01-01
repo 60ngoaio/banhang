@@ -62,18 +62,14 @@ function docEscPos(b) {
     buoc('Tem: qua driver, mỗi tem một trang đúng khổ');
     const c = anh(400, 240); assert.deepEqual(await inThu('tem', 50, 30, [[c.b64], [c.b64], [c.b64]]), { xong: true });
     await cho(() => fs.existsSync(tepTem) && fs.statSync(tepTem).size > 1000, 'file tem'); await ngu(1500);
-    const pdf = fs.readFileSync(tepTem).toString('latin1'), trang = pdf.match(/\/Type\s*\/Page\b(?!s)/g), kho = (pdf.match(/\/MediaBox\s*\[([^\]]+)\]/) || [])[1]; console.log('trang:', trang?.length, 'khổ (pt):', kho); if (process.env.XEM_PDF) console.log('TEM=' + fs.readFileSync(tepTem).toString('base64').replace(/.{2000}/g, '$&\nTEM='));
+    const pdf = fs.readFileSync(tepTem).toString('latin1'), trang = pdf.match(/\/Type\s*\/Page\b(?!s)/g), kho = (pdf.match(/\/MediaBox\s*\[([^\]]+)\]/) || [])[1]; console.log('trang:', trang?.length, 'khổ (pt):', kho);
     assert.equal(trang.length, 3);
 
-    buoc('Driver nhận khổ tự đặt: trang đúng bằng tem');
-    const tepPs = path.join(tam, 'tem.ps'), driver = ['MS Publisher Imagesetter', 'Generic / MS Publisher Color Printer', 'Microsoft PS Class Driver'].find(d => { try { ps(`Add-PrinterDriver -Name '${d}'; Add-PrinterPort -Name '${tepPs}' -ErrorAction SilentlyContinue; Add-Printer -Name 'Xprinter tem' -DriverName '${d}' -PortName '${tepPs}'`); return true; } catch (e) { console.log(d, '->', e.message.split('\n')[0]); } });
-    console.log('driver:', driver);
-    if (driver) {
-      await goi('luuCauHinh', { inTem: may.id + ':Xprinter tem' }); assert.deepEqual(await inThu('tem', 50, 30, [[c.b64], [c.b64]]), { xong: true });
-      await cho(() => fs.existsSync(tepPs) && fs.statSync(tepPs).size > 1000, 'file ps'); await ngu(1500); const s = fs.readFileSync(tepPs, 'latin1');
-      console.log([...s.matchAll(/^%%(?:BoundingBox|PageBoundingBox|DocumentMedia|Pages|PageOrientation|BeginFeature)[^\r\n]*|[^\r\n]*(?:PageSize|setpagedevice)[^\r\n]*/gm)].map(x => x[0].slice(0, 200)).slice(0, 40).join('\n'));
-      if (process.env.XEM_PDF) console.log('PDF=' + zlib.gzipSync(s, { level: 9 }).toString('base64').replace(/.{2000}/g, '$&\nPDF='));
-    }
+    buoc('Driver nhận khổ tự đặt, như máy in tem: trang đúng bằng tem');
+    const tepPs = path.join(tam, 'tem.ps'); ps(`Add-PrinterDriver -Name 'MS Publisher Imagesetter'; Add-PrinterPort -Name '${tepPs}'; Add-Printer -Name 'Xprinter tem' -DriverName 'MS Publisher Imagesetter' -PortName '${tepPs}'`);
+    await goi('luuCauHinh', { inTem: may.id + ':Xprinter tem' }); assert.deepEqual(await inThu('tem', 50, 30, [[c.b64], [c.b64]]), { xong: true });
+    await cho(() => fs.existsSync(tepPs) && fs.statSync(tepPs).size > 1000, 'file ps'); await ngu(1500);
+    const khoPs = fs.readFileSync(tepPs, 'latin1').match(/^%%PageBoundingBox: [\d ]+/gm).map(x => x.split(': ')[1]); console.log(khoPs); assert.deepEqual(khoPs, ['0 0 142 85', '0 0 142 85']); // 50 x 30 mm
 
     buoc('Máy in tạm dừng thì báo lỗi, không in lén về sau');
     ps(`Get-CimInstance Win32_Printer -Filter "Name='Máy bill XP-80C'" | Invoke-CimMethod -MethodName Pause | Out-Null`); fs.rmSync(tepBill, { force: true });
