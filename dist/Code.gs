@@ -455,7 +455,10 @@ function luuDon_(a, u) {
   var phieu = a.baoBep ? phieuBep_(mon) : [];
   if (a.baoBep) mon = mon.filter(function (m) { return m.sl > 0; });
   if (!datMon_(o, mon)) throw loi_('Bill chưa có món nào. Muốn bỏ hẳn bill, bạn bấm Hủy bill.');
-  if (a.thu) thu_(o, a.thu.khachDua, u);
+  if (a.thu) {
+    if (mon.some(function (m) { return !m.len && m.sl !== m.bep; })) throw loi_('Bạn bấm Pha chế trước nhé.');
+    thu_(o, a.thu.khachDua, u);
+  }
   luu_(o);
   return { don: donRa_(o), phieu: phieu, ban: xongDon_() };
 }
@@ -572,7 +575,7 @@ function gopBan_(a, u) {
 }
 
 /** Khởi động app, thực đơn, bàn, danh mục và cấu hình quán. */
-var CAU_HINH_ = { tenQuan: 60, diaChi: 120, dienThoai: 30, loiCam: 120, wifi: 60, khoGiay: 2 };
+var CAU_HINH_ = { tenQuan: 60, diaChi: 120, dienThoai: 30, loiCam: 120, wifi: 60, khoGiay: 2, temRong: 3, temCao: 3 };
 
 function sach_(o) { var r = Object.assign({}, o); delete r._r; return r; }
 function cauHinh_() {
@@ -726,6 +729,12 @@ function xoaDanhMuc_(a) {
   return xongDm_();
 }
 function luuCauHinh_(a) {
+  ['temRong', 'temCao'].forEach(function (k) {
+    if (a[k] === undefined) return;
+    var n = Math.round(Number(a[k]));
+    if (!(n >= 15 && n <= 150)) throw loi_('Khổ tem dán ly phải từ 15 đến 150 mm.');
+    a[k] = n;
+  });
   Object.keys(CAU_HINH_).forEach(function (k) {
     if (a[k] === undefined) return;
     var v = chu_(a[k], CAU_HINH_[k]), x = doc_('CauHinh').filter(function (c) { return c.khoa === k; })[0];
@@ -1025,6 +1034,6 @@ function duLieuMau_() {
     k[1].forEach(function (t) { ban.push({ id: maMoi_('b'), ten: t, khuVuc: k[0], thuTu: ban.length + 1, hoatDong: true }); });
   });
   themNhieu_('Ban', ban);
-  themNhieu_('CauHinh', [['tenQuan', 'Quán của bạn'], ['diaChi', ''], ['dienThoai', ''], ['loiCam', 'Xin cảm ơn quý khách!'], ['wifi', ''], ['khoGiay', '80']]
+  themNhieu_('CauHinh', [['tenQuan', 'Quán của bạn'], ['diaChi', ''], ['dienThoai', ''], ['loiCam', 'Xin cảm ơn quý khách!'], ['wifi', ''], ['khoGiay', '80'], ['temRong', '50'], ['temCao', '30']]
     .map(function (x) { return { khoa: x[0], giaTri: x[1] }; }));
 }

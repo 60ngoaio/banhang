@@ -17,7 +17,7 @@ const HINH = {
   nguoi: 'M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M4 21c0-4 3.5-7 8-7s8 3 8 7', ly: 'M6 7h12l-1.5 14h-9zM5 7h14M13 7l2-5', luoi: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
   chinh: 'M4 7h10M18 7h2M4 17h2M10 17h10M14 7a2 2 0 1 0 4 0 2 2 0 0 0-4 0M6 17a2 2 0 1 0 4 0 2 2 0 0 0-4 0', ve: 'M14 4h5v16h-5M10 8l-4 4 4 4M6 12h9', doi: 'M4 9h14l-4-4M20 15H6l4 4', gop: 'M5 4v4c0 4 7 4 7 8v4M19 4v4c0 4-7 4-7 8',
   in: 'M7 9V3h10v6M7 17H4V9h16v8h-3M7 14h10v7H7z', tienhinh: 'M3 6h18v12H3zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6', x: 'M6 6l12 12M18 6L6 18', lui: 'M14 5l-7 7 7 7', them: 'M12 5v14M5 12h14', but: 'M4 20l1-5L16 4l4 4L9 19z', rac: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13',
-  sang: 'M4 12h13M13 7l5 5-5 5M21 4v16', anh: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4', chuong: 'M6 17h12l-1.5-3V10a4.5 4.5 0 0 0-9 0v4zM10 20h4', loc: 'M4 5h16l-6 8v6l-4-2v-4z', lich: 'M5 5h14v15H5zM5 10h14M9 3v4M15 3v4M9 15l2 2 4-4', thung: 'M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8', moi: 'M5 12a7 7 0 1 0 2-5M7 3v4h4', gach: 'M4 7h16M4 12h16M4 17h16', luu: 'M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6', dongho: 'M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16M12 8v4l3 2', tim: 'M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13M20 20l-5-5'
+  xong: 'M5 12.500l4.500 4.500L19 7.500', sang: 'M4 12h13M13 7l5 5-5 5M21 4v16', anh: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4', chuong: 'M6 17h12l-1.5-3V10a4.5 4.5 0 0 0-9 0v4zM10 20h4', loc: 'M4 5h16l-6 8v6l-4-2v-4z', lich: 'M5 5h14v15H5zM5 10h14M9 3v4M15 3v4M9 15l2 2 4-4', thung: 'M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8', moi: 'M5 12a7 7 0 1 0 2-5M7 3v4h4', gach: 'M4 7h16M4 12h16M4 17h16', luu: 'M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6', dongho: 'M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16M12 8v4l3 2', tim: 'M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13M20 20l-5-5'
 };
 const LOGO = '__HINH:logo.png__', LOGO_IN = '__HINH:logo-in.png__';
 document.documentElement.style.setProperty('--chulogo', `url(${LOGO_IN})`);
@@ -64,11 +64,11 @@ async function lam(viec) {
   dangLuu = 1; $('#ban').hidden = false; document.documentElement.classList.add('dangluu');
   try { return await viec(); } catch (e) { bao(e.message, 1); if (e.code === 'CU') dongBo(1); } finally { dangLuu = 0; $('#ban').hidden = true; document.documentElement.classList.remove('dangluu'); }
 }
-function bao(s, hong) {
-  const d = document.createElement('div'); d.textContent = s; if (hong) { d.className = 'hong'; d.setAttribute('role', 'alert'); }
-  // hộp thoại đang mở nằm trên mọi lớp khác nên thông báo phải đặt vào trong nó
-  ($$('dialog[open]').at(-1) || document.body).append($('#bao')); $('#bao').append(d);
-  setTimeout(() => d.remove(), hong ? 6000 : 2600);
+/** Thông báo dạng popup giữa màn hình, nằm yên tới khi có người bấm OK. hong: lỗi hoặc nhắc nhở. phu: câu giải thích thêm. */
+function bao(s, hong, phu = '') {
+  if ($$('dialog.tin[open]').some(d => d.dataset.tin === s)) return;
+  const d = hop(s, phu && `<p class="nhat">${esc(phu)}</p>`, '<button type="button" class="nut chinh" data-dong>OK</button>', { lop: 'giua', dau: hong ? '!' : i('xong'), giu: true });
+  d.classList.add('tin'); if (hong) d.classList.add('hong'); d.dataset.tin = s; d.setAttribute('role', 'alertdialog');
 }
 
 // ---------- con trỏ bàn phím ----------
@@ -82,23 +82,28 @@ function nhoCho() {
 function giuCho(ve) { const ve2 = nhoCho(), r = ve(); ve2(); return r; }
 
 // ---------- hộp thoại ----------
-function hop(tieuDe, ruot, nut = '', { lop = '', luu } = {}) {
+function hop(tieuDe, ruot, nut = '', { lop = '', luu, dau = 'i', giu = false } = {}) {
   const d = document.createElement('dialog'), giua = lop === 'giua', veCho = nhoCho(); d.className = lop; d.setAttribute('aria-label', tieuDe);
   let tuNen = false, daNhap = false;
-  d.innerHTML = `<form novalidate>${giua ? '' : `<div class="dauhop"><h2>${esc(tieuDe)}</h2><button type="button" class="dong1" data-dong aria-label="Đóng">${i('x')}</button></div>`}<div class="ruot">${giua ? `<div class="vong" aria-hidden="true">${nut.includes('data-co') ? '?' : 'i'}</div><h2>${esc(tieuDe)}</h2>` : ''}${ruot}</div>${nut ? `<footer>${nut}</footer>` : ''}</form>`;
+  d.innerHTML = `<form novalidate>${giua ? '' : `<div class="dauhop"><h2>${esc(tieuDe)}</h2><button type="button" class="dong1" data-dong aria-label="Đóng">${i('x')}</button></div>`}<div class="ruot">${giua ? `<div class="vong" aria-hidden="true">${dau}</div><h2>${esc(tieuDe)}</h2>` : ''}${ruot}</div>${nut ? `<footer>${nut}</footer>` : ''}</form>`;
   document.body.append(d);
   // Bấm ra nền thì đóng, trừ khi đang nhập dở hoặc chỉ là bôi đen chữ rồi kéo lố ra ngoài.
   d.addEventListener('pointerdown', e => { tuNen = e.target === d; });
   d.addEventListener('input', () => { daNhap = true; });
-  d.addEventListener('click', e => { if (e.target.closest('[data-dong]') || (e.target === d && tuNen && !daNhap)) d.close(); });
-  d.addEventListener('close', () => { document.body.append($('#bao')); d.remove(); veCho(); });
+  d.addEventListener('click', e => { if (e.target.closest('[data-dong]') || (e.target === d && tuNen && !daNhap && !giu)) d.close(); });
+  d.addEventListener('close', () => {
+    d.remove();
+    // lưu xong, hộp nhập đóng lại trong lúc popup "Đã lưu" đang hiện: đợi bấm OK rồi mới trả con trỏ về nút cũ
+    const tin = $$('dialog.tin[open]').at(-1); if (tin) tin.veSau = veCho; else veCho();
+    d.veSau?.();
+  });
   if (luu) d.addEventListener('submit', async () => { if (await lam(async () => { await luu(docForm(d), d); return 1; })) d.close(); });
   d.showModal();
   return d;
 }
 const hoi = (cau, dongY = 'Có', phu = '') => new Promise(r => {
   let kq = false;
-  const d = hop(cau, phu, `<button type="button" class="nut chinh" data-co>${esc(dongY)}</button><button type="button" class="nut do" data-dong>Không</button>`, { lop: 'giua' });
+  const d = hop(cau, phu, `<button type="button" class="nut chinh" data-co>${esc(dongY)}</button><button type="button" class="nut do" data-dong>Không</button>`, { lop: 'giua', dau: '?' });
   $('[data-co]', d).onclick = () => { kq = true; d.close(); };
   d.addEventListener('close', () => r(kq));
 });
@@ -142,12 +147,13 @@ function veDangNhap(loi = '') {
   $('#app').innerHTML = `<div class="vao" role="main"><form id="fvao"><div class="hang" style="flex-wrap:nowrap;gap:16px"><img src="${LOGO}" alt="Ngoại Ô café" width="84" height="84"><div><h1>Sổ Quầy</h1><p class="nhat">Đăng nhập để mở quầy</p></div></div>
     ${oNhap('Tên đăng nhập', 'tenDN', '', 'autocomplete="username" autocapitalize="none" id="tenDN"')}
     <label class="o">Mật khẩu<input name="matKhau" type="password" autocomplete="current-password" id="matKhau"></label>
-    <p class="loi" role="alert" ${loi ? '' : 'hidden'}>${esc(loi)}</p><button class="nut chinh">Đăng nhập</button></form></div>`;
+    <button class="nut chinh">Đăng nhập</button></form></div>`;
   $('#fvao').addEventListener('submit', async () => {
-    const p = $('#fvao .loi'), n = $('#fvao button'); n.disabled = true; p.hidden = true;
+    const n = $('#fvao button'); n.disabled = true;
     try { S.token = (await goi('dangNhap', docForm($('#fvao')))).token; nho.dat('sq_token', S.token); await khoiDong(); }
-    catch (e) { p.textContent = e.message; p.hidden = false; n.disabled = false; }
+    catch (e) { n.disabled = false; $('#matKhau').focus(); bao(e.message, 1); }
   });
+  if (loi) bao(loi, 1);
 }
 async function khoiDong() {
   const d = await goi('khoiDong');

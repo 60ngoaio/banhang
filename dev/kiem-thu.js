@@ -14,7 +14,7 @@ function moi() {
   const kd = ok('khoiDong'), ban = t => kd.dm.dsBan.find(b => b.ten === t).id, sp = t => kd.dm.sanPham.find(s => s.ten === t).id;
   const mo = (t, ds, them = {}) => ok('luuDon', { banId: ban(t), mon: ds.map(([ten, sl, x]) => ({ sp: sp(ten), sl, ...x })), ...them }, nv);
   const don = () => ok('dongBo', { bv: '', cv: '' }).ban.don;
-  const goiThu = (d, khachDua) => ({ id: d.id, rev: d.rev, giam: d.giam, mon: d.mon.map(x => ({ id: x.id, sl: x.sl })), thu: { khachDua } });
+  const goiThu = (d, khachDua) => ({ id: d.id, rev: d.rev, giam: d.giam, baoBep: true, mon: d.mon.map(x => ({ id: x.id, sl: x.sl })), thu: { khachDua } });
   const thu = (d, khachDua) => ok('luuDon', goiThu(d, khachDua), nv).don;
   return { m, ql, nv, ok, loi, kd, ban, sp, mo, don, mk, thu, goiThu };
 }
@@ -74,6 +74,28 @@ test('món đã lên: nhân viên không bớt được, quản lý thì đượ
   const d = t.don()[0], a = { id: d.id, rev: d.rev, mon: [{ id: d.mon[1].id, sl: 1 }] };
   assert.match(t.loi('luuDon', a, t.nv).error, /chỉ quản lý/);
   assert.equal(t.ok('luuDon', a).don.mon.length, 1);
+});
+
+test('thu tiền: phải báo pha chế trước, không nhập khách đưa thì tính là đưa đủ', () => {
+  const t = moi(); let d = t.mo('1', [['Trà sen', 1], ['Nước suối', 2]]).don;
+  const mon = them => d.mon.map(x => ({ id: x.id, sl: x.sl + (them || 0) })), goi = (m, them) => ({ id: d.id, rev: d.rev, mon: m, ...them });
+  assert.match(t.loi('luuDon', goi(mon(), { thu: {} }), t.nv).error, /Pha chế trước/);
+  assert.equal(t.don()[0].thuLuc, '');
+  d = t.ok('luuDon', goi(mon(), { baoBep: 1 }), t.nv).don;
+  assert.match(t.loi('luuDon', goi(mon(1), { thu: {} }), t.nv).error, /Pha chế trước/, 'đổi số lượng sau khi báo');
+  assert.match(t.loi('luuDon', goi(mon().slice(1), { thu: {} }), t.nv).error, /Pha chế trước/, 'bỏ món sau khi báo');
+  const r = t.ok('luuDon', goi(mon(), { thu: {} }), t.nv).don;
+  assert.deepEqual([r.khachDua, r.tienThoi, r.daThu], [50000, 0, 50000]);
+});
+
+test('khổ tem dán ly', () => {
+  const t = moi(), kho = () => { const c = t.ok('khoiDong').dm.cauHinh; return [Number(c.temRong), Number(c.temCao)]; };
+  assert.deepEqual(kho(), [50, 30]);
+  t.ok('luuCauHinh', { tenQuan: 'A', temRong: '40', temCao: '25' });
+  assert.deepEqual(kho(), [40, 25]);
+  for (const sai of ['', '0', '999', 'abc']) assert.match(t.loi('luuCauHinh', { tenQuan: 'B', temRong: sai }).error, /15 đến 150/);
+  assert.equal(t.ok('khoiDong').dm.cauHinh.tenQuan, 'A');
+  assert.match(t.loi('luuCauHinh', { temRong: 40 }, t.nv).error, /quản lý/);
 });
 
 test('trả bàn: chưa thanh toán thì chặn, còn món chưa lên thì hỏi lại', () => {
@@ -152,7 +174,7 @@ test('hủy bill: nhân viên chỉ hủy được bill chưa báo pha chế', (
 });
 
 test('hóa đơn và báo cáo', () => {
-  const t = moi(), a = t.mo('1', [['Trà sen', 2]], { thu: { khachDua: 100000 } }).don, n = a.ngay;
+  const t = moi(), a = t.mo('1', [['Trà sen', 2]], { baoBep: true, thu: { khachDua: 100000 } }).don, n = a.ngay;
   t.mo('2', [['Nước suối', 1]]);
   t.ok('lenMon', { id: a.id, monId: a.mon[0].id, len: 1 }, t.nv);
   t.ok('traBan', { banId: t.ban('1') }, t.nv);

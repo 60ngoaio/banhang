@@ -1,5 +1,5 @@
 /** Khởi động app, thực đơn, bàn, danh mục và cấu hình quán. */
-var CAU_HINH_ = { tenQuan: 60, diaChi: 120, dienThoai: 30, loiCam: 120, wifi: 60, khoGiay: 2 };
+var CAU_HINH_ = { tenQuan: 60, diaChi: 120, dienThoai: 30, loiCam: 120, wifi: 60, khoGiay: 2, temRong: 3, temCao: 3 };
 
 function sach_(o) { var r = Object.assign({}, o); delete r._r; return r; }
 function cauHinh_() {
@@ -153,6 +153,12 @@ function xoaDanhMuc_(a) {
   return xongDm_();
 }
 function luuCauHinh_(a) {
+  ['temRong', 'temCao'].forEach(function (k) {
+    if (a[k] === undefined) return;
+    var n = Math.round(Number(a[k]));
+    if (!(n >= 15 && n <= 150)) throw loi_('Khổ tem dán ly phải từ 15 đến 150 mm.');
+    a[k] = n;
+  });
   Object.keys(CAU_HINH_).forEach(function (k) {
     if (a[k] === undefined) return;
     var v = chu_(a[k], CAU_HINH_[k]), x = doc_('CauHinh').filter(function (c) { return c.khoa === k; })[0];

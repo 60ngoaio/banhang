@@ -118,7 +118,10 @@ function luuDon_(a, u) {
   var phieu = a.baoBep ? phieuBep_(mon) : [];
   if (a.baoBep) mon = mon.filter(function (m) { return m.sl > 0; });
   if (!datMon_(o, mon)) throw loi_('Bill chưa có món nào. Muốn bỏ hẳn bill, bạn bấm Hủy bill.');
-  if (a.thu) thu_(o, a.thu.khachDua, u);
+  if (a.thu) {
+    if (mon.some(function (m) { return !m.len && m.sl !== m.bep; })) throw loi_('Bạn bấm Pha chế trước nhé.');
+    thu_(o, a.thu.khachDua, u);
+  }
   luu_(o);
   return { don: donRa_(o), phieu: phieu, ban: xongDon_() };
 }

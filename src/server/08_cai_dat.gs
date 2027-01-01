@@ -85,6 +85,6 @@ function duLieuMau_() {
     k[1].forEach(function (t) { ban.push({ id: maMoi_('b'), ten: t, khuVuc: k[0], thuTu: ban.length + 1, hoatDong: true }); });
   });
   themNhieu_('Ban', ban);
-  themNhieu_('CauHinh', [['tenQuan', 'Quán của bạn'], ['diaChi', ''], ['dienThoai', ''], ['loiCam', 'Xin cảm ơn quý khách!'], ['wifi', ''], ['khoGiay', '80']]
+  themNhieu_('CauHinh', [['tenQuan', 'Quán của bạn'], ['diaChi', ''], ['dienThoai', ''], ['loiCam', 'Xin cảm ơn quý khách!'], ['wifi', ''], ['khoGiay', '80'], ['temRong', '50'], ['temCao', '30']]
     .map(function (x) { return { khoa: x[0], giaTri: x[1] }; }));
 }

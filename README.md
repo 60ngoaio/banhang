@@ -21,7 +21,7 @@ Các bước 1, 2, 3 và 5 đều dùng **tài khoản Google sẽ chứa dữ l
    Rồi vào tab **Actions > Cập nhật app > Run workflow**. Dấu tích xanh là code đã sang Apps Script.
 5. **Tạo dữ liệu.** Tải lại trang dự án Apps Script, mở `Code.gs`, chọn hàm **caiDat**, bấm **Chạy** và cấp quyền. Google sẽ báo app chưa được xác minh vì đây là app tự viết: chọn *Nâng cao*, rồi *Đi tới Sổ Quầy*. Xem **Nhật ký thực thi** để lấy mật khẩu `admin`.
 6. **Mở app.** Vào **Triển khai > Quản lý các tùy chọn triển khai**, mở link Ứng dụng web và đăng nhập.
-7. Bấm hình tròn góc phải trên để đổi mật khẩu. Vào **Dữ liệu nguồn > Cấu hình chung** nhập tên quán, địa chỉ, điện thoại, wifi, khổ giấy và tạo tài khoản cho nhân viên. Vào **Dữ liệu nguồn > Sản phẩm > Nhập từ Excel** để dán thực đơn.
+7. Bấm hình tròn góc phải trên để đổi mật khẩu. Vào **Dữ liệu nguồn > Cấu hình chung** nhập tên quán, địa chỉ, điện thoại, wifi, khổ giấy in bill, khổ tem dán ly và tạo tài khoản cho nhân viên. Vào **Dữ liệu nguồn > Sản phẩm > Nhập từ Excel** để dán thực đơn.
 
 File `.clasprc.json` mở được các dự án Apps Script của tài khoản đó, nên đừng gửi cho ai hay đưa vào repo. Lưu vào GitHub xong thì xóa file trên máy. Muốn thu hồi, vào <https://myaccount.google.com/connections> và gỡ *clasp*.
 
@@ -46,9 +46,10 @@ Tạo dự án mới, dán [`dist/Code.gs`](dist/Code.gs) vào file code có s�
 - **Chuyển bàn:** chỉ sang bàn trống.
 - **Gộp bàn:** chỉ sang bàn đang có khách. Hai bàn cùng chưa thanh toán thì nhập thành một hóa đơn. Có bàn đã thanh toán thì các hóa đơn được giữ riêng.
 - **Chuyển món:** chỉ sang bàn đang có khách và chưa thanh toán.
-- **Bàn đã thanh toán:** bấm vào chỉ hiện "Hóa đơn đã được thanh toán".
+- **Bàn đã thanh toán:** bấm vào chỉ hiện "Hóa đơn đã được thanh toán", không in lại bill. Cần in lại thì quản lý vào **Báo cáo > Danh sách hóa đơn chi tiết**.
 - **Pha chế:** lưu đơn, báo sang mục Chờ phục vụ trên mọi máy và in phiếu. Lần sau chỉ in phần gọi thêm hoặc hủy bớt.
-- **In bill:** chỉ in hóa đơn, không ghi nhận là đã thu. Nút **Thanh toán** mới ghi nhận tiền.
+- **In bill:** thu tiền và in hóa đơn cùng lúc, không hỏi lại. Phải bấm **Pha chế** hết món rồi mới in bill được. Không nhập tiền khách đưa thì coi như khách đưa đủ.
+- **Nút máy in cạnh từng món:** in tem dán ly, mỗi ly một tem.
 - **Topping và tùy chọn:** không cộng tiền.
 - **Nhân viên** chỉ vào được Trang chủ, không bớt món đã lên và không hủy hóa đơn đã báo pha chế. Các trang còn lại dành cho quản lý.
 - **Thực lĩnh** = giờ làm × lương mỗi giờ − (tạm ứng − đã trả).

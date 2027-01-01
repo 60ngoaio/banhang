@@ -176,7 +176,7 @@ H.tamUng = () => {
   const d = hop('Danh sách tạm ứng', `<div class="luoi2"><label class="o">Từ ngày<input type="date" id="tuU" value="${NV.thang}-01" data-ngay="${ngayVn(NV.thang + '-01')}"></label><label class="o">Đến ngày<input type="date" id="denU" value="${congNgay(congNgay(NV.thang + '-01', 32).slice(0, 8) + '01', -1)}" data-ngay="${ngayVn(congNgay(congNgay(NV.thang + '-01', 32).slice(0, 8) + '01', -1))}"></label></div><div class="hang" style="gap:32px;margin:22px 0 14px"><button type="button" class="nut chinh" style="width:156px" data-xem>Xem</button><button type="button" class="nut chinh" style="width:156px" data-moi>Thêm mới</button></div><div id="bangU"></div>`);
   const tai = async () => {
     const o = $('#bangU', d); if (!o.firstChild) o.innerHTML = '<p class="nhat">Đang tải…</p>';
-    try { ds = await goi('tamUng', { tu: $('#tuU', d).value, den: $('#denU', d).value }); } catch (e) { o.innerHTML = `<p class="loi" role="alert">${esc(e.message)} Bấm Xem để tải lại.</p>`; return; }
+    try { ds = await goi('tamUng', { tu: $('#tuU', d).value, den: $('#denU', d).value }); } catch (e) { o.innerHTML = '<p class="nhat">Chưa tải được. Bạn bấm Xem để tải lại.</p>'; return bao(e.message, 1); }
     $('#bangU', d).innerHTML = `<div class="cuon"><table><thead><tr><th>STT</th><th>Ngày tạm ứng</th><th>Tên nhân viên</th><th>Tạm ứng</th><th>Đã trả/cấn trừ</th><th>Ghi chú</th></tr></thead><tbody>${ds.map((t, k) => `<tr class="bam" data-u="${esc(t.id)}"><td>${k + 1}</td><td class="so">${ngayVn(t.ngay)}</td><td class="trai"><button type="button" class="tencot">${esc(t.nhanVien)}</button></td><td class="so">${tien(t.soTien)}</td><td class="so">${tien(t.daTra)}</td><td class="trai">${esc(t.ghiChu)}</td></tr>`).join('') || '<tr><td colspan="6" class="nhat">Không có khoản tạm ứng nào trong khoảng này.</td></tr>'}</tbody></table></div>`;
   };
   const xong = () => { tai(); taiLuong(); };
@@ -208,7 +208,7 @@ function veBangSp() {
 N.nhomSp = (v, d, t) => { batTat(SP.nhom, t); BANG.sp.tt.p = 1; veBangSp(); };
 N.ttSp = (v, d, t) => { SP.tt = t.value; BANG.sp.tt.p = 1; VE.sanpham(); };
 H.tatSp = () => { SP.nhom.clear(); SP.tt = ''; BANG.sp.tt.p = 1; VE.sanpham(); };
-const nhanLuu = (dm, loiNhan = 'Đã lưu') => { nhanDm(dm); VE[S.trang](); bao(loiNhan); };
+const nhanLuu = (dm, loiNhan = 'Đã lưu', sau) => { nhanDm(dm); VE[S.trang](); sau?.(); bao(loiNhan); };
 const nhomTich = (nhan, name, ds, co) => `<fieldset class="nhomtich"><legend>${nhan}</legend><div>${ds.map(x => `<label class="tich"><input type="checkbox" name="${name}" value="${esc(x)}"${co.includes(x) ? ' checked' : ''}>${esc(x)}</label>`).join('') || '<span class="nhat nho">Thêm ở trang Cấu hình chung.</span>'}</div></fieldset>`;
 H.suaSp = d => {
   const s = S.dm.sanPham.find(x => x.id === d.id) || { dangBan: true, tuyChon: '', topping: '', nhom: '', dvt: dsDm('donvi')[0] }; let anh;
@@ -264,11 +264,17 @@ VE.cauhinh = () => {
   const c = S.dm.cauHinh;
   $('main').innerHTML = `<h1 class="an1">Cấu hình chung</h1><div class="haicot"><div>${['nhom', 'donvi', 'khuvuc'].map(theDm).join('')}</div><div>${['tuychon', 'topping'].map(theDm).join('')}
       <section class="bang"><div class="ruotbang"><div class="hang" style="margin-bottom:14px"><h2>Tài khoản đăng nhập</h2><button class="nut vienx gon day" data-a="suaTk">${i('them')}Thêm</button></div><div id="dsTk"><div class="cho">Đang tải…</div></div></div></section></div></div>
-    <section class="bang" style="margin-top:16px"><div class="ruotbang"><h2>Thông tin quán trên hóa đơn</h2><form id="fch" class="luoi2" style="margin-top:16px">${oNhap('Tên quán', 'tenQuan', c.tenQuan, 'maxlength="60"')}${oNhap('Điện thoại', 'dienThoai', c.dienThoai)}${oNhap('Địa chỉ', 'diaChi', c.diaChi)}${oNhap('Lời cuối hóa đơn', 'loiCam', c.loiCam)}${oNhap('Mật khẩu wifi', 'wifi', c.wifi, 'maxlength="60"')}${oChon('Khổ giấy in', 'khoGiay', [['80', '80 mm'], ['58', '58 mm']], c.khoGiay)}<button class="nut chinh ca">Lưu</button></form></div></section>`;
+    <section class="bang" style="margin-top:16px"><div class="ruotbang"><h2>Thông tin quán và khổ in</h2><form id="fch" class="luoi2" style="margin-top:16px">${oNhap('Tên quán', 'tenQuan', c.tenQuan, 'maxlength="60"')}${oNhap('Điện thoại', 'dienThoai', c.dienThoai)}${oNhap('Địa chỉ', 'diaChi', c.diaChi)}${oNhap('Lời cuối hóa đơn', 'loiCam', c.loiCam)}${oNhap('Mật khẩu wifi', 'wifi', c.wifi, 'maxlength="60"')}${oChon('Khổ giấy in bill', 'khoGiay', [['80', '80 mm'], ['58', '58 mm']], c.khoGiay)}${oNhap('Tem dán ly: rộng (mm)', 'temRong', khoTem()[0], 'inputmode="numeric" maxlength="3"')}${oNhap('Tem dán ly: cao (mm)', 'temCao', khoTem()[1], 'inputmode="numeric" maxlength="3"')}<button type="button" class="nut ca" data-a="thuTem">${i('in')}In thử tem</button><button class="nut chinh ca">Lưu</button></form></div></section>`;
   Object.keys(DM).forEach(veBangDm);
   $('#fch').addEventListener('submit', async () => { const r = await lam(() => goi('luuCauHinh', docForm($('#fch')))); if (r) nhanLuu(r); });
-  $$('[data-dm]').forEach(f => f.addEventListener('submit', async () => { const ten = docForm(f).ten; if (!ten) return; const r = await lam(() => goi('luuDanhMuc', { loai: f.dataset.dm, ten })); if (r) { nhanLuu(r, 'Thêm mới thành công'); $(`[data-dm=${f.dataset.dm}] input`).focus(); } }));
+  $$('[data-dm]').forEach(f => f.addEventListener('submit', async () => { const ten = docForm(f).ten; if (!ten) return; const r = await lam(() => goi('luuDanhMuc', { loai: f.dataset.dm, ten })); if (r) nhanLuu(r, 'Thêm mới thành công', () => $(`[data-dm=${f.dataset.dm}] input`).focus()); }));
   taiTk();
+};
+/** In thử bằng khổ đang gõ trong ô, chưa cần bấm Lưu. */
+H.thuTem = () => {
+  const f = docForm($('#fch')), kho = [Number(f.temRong), Number(f.temCao)];
+  if (!kho.every(x => x >= 15 && x <= 150)) return bao('Khổ tem dán ly phải từ 15 đến 150 mm.', 1);
+  inTem({ so: '001', ban: '1' }, { ten: 'Cà phê sữa', sl: 2, tc: 'Đá', tp: ['Kem muối'], gc: 'ít ngọt' }, kho);
 };
 let dsTk = [];
 const taiTk = () => taiTrang('taiKhoan', {}, veTk, '#dsTk', () => {});

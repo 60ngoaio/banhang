@@ -36,7 +36,7 @@ function veBan(b) {
 }
 const veCho = ({ o, m }) => `<div class="mon"><div>${anhTron(m.sp, m.ten)}<span class="luc so">${esc(m.luc)}</span></div>
   <div><div class="hd">Hóa đơn: ${esc(o.so)}</div><div class="ten">${esc(m.ten)}</div>${phuMon(m) ? `<div class="nho nhat">${esc(phuMon(m))}</div>` : ''}<div class="sl so">${m.sl} <i>${esc(m.dvt)}</i></div>${m.bep < m.sl ? '<div class="nho" style="color:var(--do)">Chưa báo pha chế</div>' : ''}</div>
-  <div><div class="taiban${o.ban.length > 4 ? ' dai' : ''}">${coBan(o.ban) ? '' : '<i>Bàn</i> '}${esc(o.ban)}</div><div class="viec"><button class="vuong v1" data-a="lenMon" data-id="${esc(o.id)}" data-m="${esc(m.id)}" aria-label="Đã lên món" title="Đã lên món">${i('ly')}</button><button class="vuong v5" data-a="inMon" data-id="${esc(o.id)}" data-m="${esc(m.id)}" aria-label="In phiếu pha chế" title="In phiếu pha chế">${i('in')}</button><button class="vuong v4" data-a="moBill" data-id="${esc(o.id)}" aria-label="Mở hóa đơn để thanh toán" title="Thanh toán">${i('bill')}</button></div></div></div>`;
+  <div><div class="taiban${o.ban.length > 4 ? ' dai' : ''}">${coBan(o.ban) ? '' : '<i>Bàn</i> '}${esc(o.ban)}</div><div class="viec"><button class="vuong v1" data-a="lenMon" data-id="${esc(o.id)}" data-m="${esc(m.id)}" aria-label="Đã lên món" title="Đã lên món">${i('ly')}</button><button class="vuong v5" data-a="inMon" data-id="${esc(o.id)}" data-m="${esc(m.id)}" aria-label="In tem dán ly" title="In tem dán ly">${i('in')}</button><button class="vuong v4" data-a="moBill" data-id="${esc(o.id)}" aria-label="Mở hóa đơn để thanh toán" title="Thanh toán">${i('bill')}</button></div></div></div>`;
 
 N.khu = v => { S.kv = v; VE.ban(); };
 H.xem = d => { S.xem = d.k; VE.ban(); };
@@ -103,8 +103,7 @@ H.moBan = d => {
 H.taoDon = () => moGoi('', null);
 H.moBill = d => { const o = S.don.find(x => x.id === d.id); if (!o) return; if (o.thuLuc) daThanhToan(o); else moGoi(o.banId, o); };
 function daThanhToan(o) {
-  const d = hop('Hóa đơn đã được thanh toán', `<p class="nhat">Hóa đơn ${esc(o.so)}, ${esc(chuBan(o.ban))}: <b class="so">${tien(o.thanhTien)}đ</b></p>`, `<button type="button" class="nut chinh" data-dong>OK</button><button type="button" class="nut" data-in>${i('in')}In lại bill</button>`, { lop: 'giua' });
-  $('[data-in]', d).onclick = () => { d.close(); inGiay([giayBill(o)]); };
+  hop('Hóa đơn đã được thanh toán', `<p class="nhat">Hóa đơn ${esc(o.so)}, ${esc(chuBan(o.ban))}: <b class="so">${tien(o.thanhTien)}đ</b></p>`, '<button type="button" class="nut chinh" data-dong>OK</button>', { lop: 'giua' });
 }
 /** Hiện cửa sổ Đặt món và khóa trang phía sau, để bàn phím và trình đọc màn hình không đi lạc ra ngoài. */
 function hienGoi() { $('#goi').hidden = false; document.documentElement.classList.add('khoa'); $('#app').inert = true; }
@@ -130,7 +129,7 @@ function moGoi(banId, o) {
 function dongGoi() { boGoi(); if (S.trang === 'ban') VE.ban(); veChoGoi(); }
 // preventDefault: nếu không, chính phím Esc này đóng luôn hộp hỏi "Bỏ các món chưa lưu?" vừa mở
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && G && !$('#goi').hidden && !$('dialog[open]')) { e.preventDefault(); H.dongGoi(); } });
-H.dongGoi = async () => { if (!G.sua || await hoi('Bỏ các món chưa lưu?', 'Bỏ', '<p class="nhat">Những thay đổi chưa bấm Pha chế, In bill hoặc Thanh toán sẽ mất.</p>')) dongGoi(); };
+H.dongGoi = async () => { if (!G.sua || await hoi('Bỏ các món chưa lưu?', 'Bỏ', '<p class="nhat">Những thay đổi chưa bấm Pha chế sẽ mất.</p>')) dongGoi(); };
 N.batAnh = v => { nho.dat('sq_anh', v ? '1' : '0'); veDsMon(); };
 N.nhomMon = v => { G.nhom = v; veDsMon(); };
 H.nhay = d => $('#p' + d.k).scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
@@ -171,7 +170,8 @@ N.chonBanGoi = v => { G.banId = v; };
 N.giam = v => { G.giam = soTien(v); G.sua = true; tinhBill(); };
 N.dua = v => { G.dua = soTien(v); tinhBill(); };
 const tongBill = () => { const tong = G.dong.reduce((s, m) => s + m.sl * m.gia, 0), giam = Math.min(G.giam, tong); return { tong, giam, can: tong - giam, sl: G.dong.reduce((s, m) => s + m.sl, 0) }; };
-const chuaBao = () => G.dong.filter(m => !m.len && m.sl !== m.bep).length;
+/** Số dòng pha chế chưa biết: món mới, món đổi số lượng và món đã báo rồi lại bỏ khỏi bill. */
+const chuaBao = () => G.dong.filter(m => !m.len && m.sl !== m.bep).length + (S.don.find(o => o.id === G.id)?.mon || []).filter(m => m.bep > 0 && !m.len && !G.dong.some(x => x.id === m.id)).length;
 function veBill() {
   const trong = S.dm.dsBan.filter(b => b.hoatDong && !donCua(b.id).length), cuon = $('.bill .than')?.scrollTop;
   $('#obanGoi').innerHTML = G.id ? `<select disabled>${luaChon([[G.banId, tenBan(G.banId)]], G.banId)}</select>` : `<select id="banGoi" data-n="chonBanGoi">${luaChon([['', ''], ...trong.map(b => [b.id, `${b.ten} (${b.khuVuc})`])], G.banId)}</select>`;
@@ -179,13 +179,13 @@ function veBill() {
     <div class="than">${G.dong.map((m, k) => `<div class="dong"><div><div class="ten">${esc(m.ten)}${m.dvt ? ' x ' + esc(m.dvt) : ''}</div><div class="dg so">Đơn giá: ${tien(m.gia)}</div>${phuMon(m) ? `<div class="nho">${esc(phuMon(m))}</div>` : ''}
       ${m.len ? '<span class="nhan">Đã lên món</span>' : `<button class="lien" data-a="ghiChuMon" data-k="${k}">${m.gc ? 'Sửa ghi chú' : 'Thêm ghi chú'}</button>`}
       <div class="dem3"><button data-a="sl" data-k="${k}" data-d="-1" aria-label="Bớt ${esc(m.ten)}">-</button><b class="so">${m.sl}</b><button data-a="sl" data-k="${k}" data-d="1" aria-label="Thêm ${esc(m.ten)}">+</button></div></div>
-      <div class="ben">${m.id ? `<button class="vuong v2" data-a="chuyenMon" data-k="${k}" aria-label="Chuyển món sang bàn khác" title="Chuyển món sang bàn khác">${i('sang')}</button>` : ''}<button class="vuong v5" data-a="inDong" data-k="${k}" aria-label="In phiếu pha chế món này" title="In phiếu pha chế món này">${i('in')}</button><span class="so">${tien(m.gia * m.sl)}</span></div></div>`).join('') || '<p class="rong">Chưa chọn món nào.</p>'}</div>
+      <div class="ben">${m.id ? `<button class="vuong v2" data-a="chuyenMon" data-k="${k}" aria-label="Chuyển món sang bàn khác" title="Chuyển món sang bàn khác">${i('sang')}</button>` : ''}<button class="vuong v5" data-a="inDong" data-k="${k}" aria-label="In tem dán ly món này" title="In tem dán ly">${i('in')}</button><span class="so">${tien(m.gia * m.sl)}</span></div></div>`).join('') || '<p class="rong">Chưa chọn món nào.</p>'}</div>
     <div class="tongket"><div class="tong"><span>Tổng cộng</span><span class="so" id="tTong"></span></div>
       <label class="tong">Giảm giá<input class="tien" data-n="giam" inputmode="numeric" value="${G.giam ? tien(G.giam) : ''}" placeholder="0"></label>
       <div class="tong lon"><span>Thành tiền</span><span class="so" id="tCan"></span></div>
       <label class="tong">Khách đưa<input class="tien" id="dua" data-n="dua" inputmode="numeric" value="${G.dua ? tien(G.dua) : ''}" placeholder="0"></label>
       <div class="tong thoi"><span id="tChu"></span><span class="so" id="tThoi"></span></div></div>
-    <footer><button class="nut chinh" data-a="phaChe">${i('in')}<span id="tBep"></span></button><button class="nut chinh" data-a="inBill">${i('in')}In bill</button><button class="nut thu" data-a="thanhToan">${i('tienhinh')}Thanh toán</button></footer>`;
+    <footer><button class="nut chinh" data-a="phaChe">${i('in')}<span id="tBep"></span></button><button class="nut chinh" data-a="inBill">${i('in')}In bill</button></footer>`;
   if (cuon) $('.bill .than').scrollTop = cuon;
   tinhBill();
 }
@@ -193,7 +193,7 @@ function tinhBill() {
   const t = tongBill(), cb = chuaBao(), thieu = G.dua > 0 && G.dua < t.can;
   $('#tTong').textContent = tien(t.tong); $('#tCan').textContent = tien(t.can);
   $('#tChu').textContent = thieu ? 'Còn thiếu' : 'Tiền thối lại'; $('#tThoi').textContent = G.dua ? tien(Math.abs(G.dua - t.can)) : '0'; $('.thoi').classList.toggle('thieu', thieu);
-  $('#tBep').textContent = cb ? `Pha chế (${cb})` : 'Pha chế';
+  $('#tBep').textContent = cb ? `Pha chế (${cb})` : 'Pha chế'; $('[data-a=inBill]').setAttribute('aria-disabled', cb > 0);
   $('.xembill').innerHTML = `<span>${t.sl} món</span><span class="so">${tien(t.can)}</span><span>Xem hóa đơn</span>`;
 }
 /** Lưu bill lên máy chủ. them = { baoBep, thu }. Trả về { don, phieu } hoặc undefined nếu chưa lưu được. */
@@ -214,21 +214,15 @@ H.phaChe = async () => {
   if (!r.phieu.length) return bao('Các món này đã báo pha chế rồi.');
   bao('Đã báo pha chế'); inGiay([giayBep(r.don, r.phieu)]);
 };
-H.inBill = async () => { let o = S.don.find(x => x.id === G.id); if (G.sua || !o) { const r = await luuBill(); if (!r) return; o = r.don; } inGiay([giayBill(o)]); };
-H.thanhToan = () => {
-  const t = tongBill(), cb = chuaBao();
+/** In bill là thu tiền luôn: ghi đã thanh toán, in, rồi đóng cửa sổ. Không nhập tiền khách đưa thì máy chủ tính là đưa đủ. */
+H.inBill = async () => {
+  const t = tongBill();
   if (!G.banId || !G.dong.length) return void luuBill();
-  if (G.dua && G.dua < t.can) return bao('Khách đưa chưa đủ tiền.', 1);
-  const d = hop(`Thanh toán ${chuBan(tenBan(G.banId))}`, `<div class="tong lon" style="border:0"><span>Thành tiền</span><span class="so">${tien(t.can)}</span></div>${G.dua ? `<div class="tong"><span>Khách đưa</span><b class="so">${tien(G.dua)}</b></div><div class="tong"><span>Tiền thối lại</span><b class="so">${tien(G.dua - t.can)}</b></div>` : ''}${cb ? `<p class="nhat" style="margin-top:12px">Còn ${cb} món chưa báo pha chế, app sẽ báo luôn.</p>` : ''}`,
-    '<button type="button" class="nut chinh" data-t="1">Thanh toán và in bill</button><button type="button" class="nut" data-t="0">Chỉ thanh toán</button>', { lop: 'hep' });
-  $$('[data-t]', d).forEach(b => b.onclick = async () => {
-    d.close();
-    const r = await luuBill({ baoBep: cb ? 1 : 0, thu: { khachDua: G.dua } });
-    if (!r) return;
-    dongGoi(); bao('Đã thanh toán ' + tien(r.don.thanhTien) + 'đ');
-    const giay = []; if (r.phieu.length) giay.push(giayBep(r.don, r.phieu)); if (b.dataset.t === '1') giay.push(giayBill(r.don));
-    if (giay.length) inGiay(giay);
-  });
+  if (chuaBao()) return bao('Bạn bấm Pha chế trước nhé.', 1, 'Còn món chưa báo pha chế nên chưa in bill được.');
+  if (G.dua && G.dua < t.can) return bao('Khách đưa chưa đủ tiền.', 1, `Còn thiếu ${tien(t.can - G.dua)}đ.`);
+  const r = await luuBill({ thu: { khachDua: G.dua } });
+  if (!r) return;
+  dongGoi(); bao(`Đã thanh toán ${tien(r.don.thanhTien)}đ`, 0, r.don.tienThoi ? `Tiền thối lại: ${tien(r.don.tienThoi)}đ` : ''); inGiay([giayBill(r.don)]);
 };
 H.huyBill = async () => { if (await hoi(`Hủy HĐ ${G.so}?`, 'Hủy bill', '<p class="nhat">Toàn bộ món trong bill bị bỏ và bàn trở về trống.</p>') && await thaoTac('huyDon', { id: G.id, rev: G.rev }, 'Đã hủy bill')) dongGoi(); };
 H.chuyenMon = async d => {
@@ -243,14 +237,27 @@ H.chuyenMon = async d => {
   const o = S.don.find(x => x.id === idBill);
   if (o) moGoi(o.banId, o); else dongGoi();
 };
-H.inDong = d => { const m = G.dong[d.k]; inGiay([giayBep({ so: G.so || '', ban: tenBan(G.banId), ghiChu: G.ghiChu }, [m])]); };
-H.inMon = d => { const o = S.don.find(x => x.id === d.id), m = o?.mon.find(x => x.id === d.m); if (m) inGiay([giayBep(o, [m])]); };
+H.inDong = d => inTem({ so: G.so, ban: tenBan(G.banId) }, G.dong[d.k]);
+H.inMon = d => { const o = S.don.find(x => x.id === d.id), m = o?.mon.find(x => x.id === d.m); if (m) inTem(o, m); };
 
 // ---------- in ----------
 function inGiay(ds) {
   const g = $('#in'); g.style.setProperty('--kho', S.dm.cauHinh.khoGiay === '58' ? '48mm' : '72mm');
   g.innerHTML = ds.join('');
   setTimeout(() => window.print(), 60);
+}
+// Tem dán ly: mỗi ly một tem, khổ tem lấy ở trang Cấu hình chung.
+const khoTem = () => [Number(S.dm.cauHinh.temRong) || 50, Number(S.dm.cauHinh.temCao) || 30];
+function inTem(o, m, [rong, cao] = khoTem()) {
+  const sl = Math.max(1, m.sl), phu = [m.tc, ...(m.tp || [])].filter(Boolean).join(', ');
+  const tem = (k, co) => `<div class="tem" style="width:${rong}mm;height:${cao - .2}mm;font-size:${co}mm"><div class="dau"><b>${o.ban ? esc(chuBan(o.ban, 'Bàn')) : ''}</b><b>${sl > 1 ? k + '/' + sl : ''}</b></div>
+    <div class="giua1"><div><b class="ten">${esc(m.ten)}</b>${phu ? `<div>${esc(phu)}</div>` : ''}${m.gc ? `<div><i>Ghi chú: ${esc(m.gc)}</i></div>` : ''}</div></div><div class="cuoi"><span>${o.so ? 'HĐ: ' + esc(o.so) : ''}</span><span>${esc(m.luc || ngayGio().slice(-8, -3))}</span></div></div>`;
+  // thu nhỏ chữ dần tới khi mọi thứ nằm gọn trong tem
+  const thu = document.createElement('div'); thu.className = 'thutem'; document.body.append(thu);
+  let co = Math.min(cao * .15, rong * .09, 6);
+  for (; co > 1.5; co -= .1) { thu.innerHTML = tem(sl, co.toFixed(1)); const g = $('.giua1', thu); if (g.scrollHeight <= g.clientHeight && g.scrollWidth <= g.clientWidth) break; }
+  thu.remove();
+  inGiay([`<style>@page { size: ${rong}mm ${cao}mm; margin: 0; }</style>`, ...Array.from({ length: sl }, (_, k) => tem(k + 1, co.toFixed(1)))]);
 }
 const ngayGio = s => { const d = s ? new Date(s.replace(' ', 'T') + '+07:00') : new Date(), p = o => d.toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hourCycle: 'h23', ...o }); return p({ day: '2-digit', month: '2-digit', year: 'numeric' }) + ' ' + p({ hour: '2-digit', minute: '2-digit', second: '2-digit' }); };
 const dauGiay = ten => { const c = S.dm.cauHinh; return `<div class="dq"><img src="${LOGO_IN}" alt=""><div>${esc(c.diaChi)}${c.dienThoai ? `<br>SĐT: ${esc(c.dienThoai)}` : ''}</div></div><h2>${ten}</h2>`; };
