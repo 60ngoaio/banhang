@@ -21,6 +21,8 @@ jobs:
         with:
           node-version: 22
       - run: node dev/thu-phan-mem-in.js
+      # Chrome và Edge trên Windows làm tròn bề rộng chữ khác Linux, phải thử riêng
+      - run: npm install --no-save --no-audit --no-fund playwright@1.56.1 && node dev/thu-ve-anh.js chrome msedge
   ve-anh:
     # iPhone dùng Safari: tờ in phải vẽ ra giống Chrome
     runs-on: ubuntu-24.04 # Playwright chưa có Safari cho bản mới hơn
@@ -33,4 +35,4 @@ jobs:
         with:
           node-version: 22
       - run: npm install --no-save --no-audit --no-fund playwright@1.56.1 && npx playwright install --with-deps webkit chromium
-      - run: XEM=1 node dev/thu-ve-anh.js
+      - run: node dev/thu-ve-anh.js chromium webkit

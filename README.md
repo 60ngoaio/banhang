@@ -50,15 +50,24 @@ Tạo dự án mới, dán [`dist/Code.gs`](dist/Code.gs) vào file code có s�
 - **Pha chế:** lưu đơn, báo sang mục Chờ phục vụ trên mọi máy và in phiếu. Lần sau chỉ in phần gọi thêm hoặc hủy bớt.
 - **In bill:** thu tiền và in hóa đơn cùng lúc, không hỏi lại. Phải bấm **Pha chế** hết món rồi mới in bill được. Không nhập tiền khách đưa thì coi như khách đưa đủ. Khách chuyển khoản thì chọn **Chuyển khoản** trước khi in; chọn sai thì quản lý sửa ở **Danh sách hóa đơn chi tiết**.
 - **Mã QR trên bill:** có sẵn số tiền và số hóa đơn, theo chuẩn VietQR, vẽ ngay trong app. Chưa nhập tài khoản ở **Cấu hình chung** thì bill không in phần này.
-- **Giấy cuộn:** mỗi tờ là một trang dài đúng bằng nội dung. Muốn tự cắt giấy thì bật phần cắt giấy (Auto cut) trong cài đặt máy in trên máy tính.
+- **Giấy cuộn:** mỗi tờ là một trang dài đúng bằng nội dung. In qua trình duyệt mà muốn tự cắt giấy thì bật phần cắt giấy (Auto cut) trong cài đặt máy in trên máy tính.
 - **Nút máy in cạnh từng món:** in tem dán ly, mỗi ly một tem.
 - **Topping và tùy chọn:** không cộng tiền.
 - **Nhân viên** chỉ vào được Trang chủ, không bớt món đã lên và không hủy hóa đơn đã báo pha chế. Các trang còn lại dành cho quản lý.
 - **Thực lĩnh** = giờ làm × lương mỗi giờ − (tạm ứng − đã trả).
 
-## In không cần bấm xác nhận
+## In thẳng ra máy in
 
-Trên máy tính ở quầy, đặt máy in nhiệt làm máy in mặc định rồi mở Chrome bằng lối tắt có thêm `--kiosk-printing` ở cuối ô Target.
+Bấm In bill, Pha chế hay In tem ở máy nào, kể cả điện thoại, thì máy in ở quầy in ra luôn, không hiện cửa sổ in.
+
+1. Cài driver máy in vào máy tính Windows ở quầy như bình thường.
+2. Mở app trên máy tính đó, vào **Dữ liệu nguồn > Máy in**, bấm **Tải phần mềm in** rồi mở file vừa tải. Đợi chữ **XONG**. File chỉ dùng được 1 lần trong 60 phút.
+3. Chọn máy in cho Hóa đơn, Phiếu pha chế, Tem dán ly rồi bấm **In thử**.
+
+- Máy tính phải bật và có mạng. Phần mềm tự chạy cùng Windows, có biểu tượng cạnh đồng hồ.
+- Bill và phiếu pha chế được gửi thẳng lệnh ESC/POS nên tự cắt giấy. Tem đi qua driver, nên khổ tem trong driver cũng phải đặt đúng. In ra chữ lạ hoặc không ra giấy thì đổi **Kiểu in**.
+- Chưa in được (tắt máy, hết giấy, kẹt giấy) thì app hiện lý do và nút **In lại**. Lệnh đã báo hỏng không tự in ra về sau.
+- Loại phiếu nào chưa chọn máy in thì vẫn in qua cửa sổ in của trình duyệt.
 
 ## Cho người sửa code
 

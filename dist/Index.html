@@ -411,7 +411,8 @@ td.trai { min-width: 118px; }
 #in { display: none; }
 
 /* Tem dán ly. Đặt ngoài @media print vì phải đo thử trên màn hình để chọn cỡ chữ vừa tem. */
-.thutem { position: fixed; left: -9999px; top: 0; visibility: hidden; }
+/* geometricPrecision: không làm tròn bề rộng chữ theo điểm ảnh màn hình, vì ảnh gửi máy in to gấp đôi */
+.thutem { position: fixed; left: -9999px; top: 0; visibility: hidden; text-rendering: geometricPrecision; }
 .tem { display: flex; flex-direction: column; gap: .15em; padding: 1.2mm 2mm; overflow: hidden; color: #000; font-family: Arial, sans-serif; line-height: 1.15; break-after: page; }
 .tem:last-child { break-after: auto; }
 .tem .dau, .tem .cuoi { display: flex; justify-content: space-between; gap: 2mm; flex: none; white-space: nowrap; }
@@ -579,6 +580,7 @@ dialog.honin form > footer .nut { flex: 0 1 auto; }
   input:not([type=checkbox]):not([type=radio]):not([type=file]), select, textarea, .dauthe select, .daumon .mot label.o select { min-height: 44px; font-size: 16px; }
   .tong input, .thanhbang input, .thanhbang select { min-height: 40px !important; }
   .hthuc span { min-height: 40px; }
+  .themin select, .themin .nut { min-height: 42px; }
   .dem3 button { width: 44px; height: 42px; } .dem3 b, .dem3 input { min-height: 42px !important; line-height: 42px; }
   .tich, .gat, .loc label, .loc summary { min-height: 40px; }
   .nhomtich div { max-height: 148px; }

@@ -4,7 +4,7 @@ name: Cập nhật app
 on:
   push:
     # mỗi lần đẩy tạo một phiên bản, Apps Script chỉ giữ 200, nên sửa README thì không đẩy
-    paths: ['src/**', 'dev/**', 'package.json', 'package-lock.json', '.github/workflows/trien-khai.yml']
+    paths: ['src/**', 'may-in/**', 'dev/**', 'package.json', 'package-lock.json', '.github/workflows/trien-khai.yml']
   workflow_dispatch:
 
 permissions:
